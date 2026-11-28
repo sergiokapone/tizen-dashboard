@@ -26,6 +26,10 @@
     '.dsh-shade{position:absolute;left:0;top:0;right:0;bottom:0;display:none;',
     ' background:linear-gradient(90deg,rgba(4,6,12,.82) 0%,rgba(4,6,12,.45) 50%,rgba(4,6,12,.7) 100%),linear-gradient(0deg,rgba(4,6,12,.85) 0%,rgba(4,6,12,0) 45%)}',
     '.dsh.photo .dsh-shade{display:block}',
+    '.dsh.tr{background:rgba(4,6,12,.45)}',
+    '.dsh.tr .dsh-bg{display:none}',
+    '.dsh.tr .dsh-shade{display:block}',
+    '.dsh.tr .dsh-box{background:rgba(10,14,24,.7)}',
     '.dsh-root{position:absolute;left:4vw;right:4vw;top:5vh;bottom:5vh}',
     '.dsh-left{position:absolute;left:0;top:0;width:56%;bottom:0}',
     '.dsh-right{position:absolute;right:0;top:0;width:36%}',
@@ -349,12 +353,14 @@
         firstInfo = false;
         st.info = j; ls('dash.info', raw);
         renderEvents(); renderCal();
-        if (st.visible && !root.className.match(/photo/)) nextPhoto();
+        if (st.visible && !st.hasPhoto) nextPhoto();
       }, 60000);
     }
+    // 'tr' = see-through mode over a playing video: dimmed, no photo background
+    function setClass() { root.className = 'dsh' + (st.tr ? ' tr' : (st.hasPhoto ? ' photo' : '')); }
     function nextPhoto() {
       var ids = st.info && st.info.photos;
-      if (!st.gas || !ids || !ids.length || !st.visible) return;
+      if (!st.gas || !ids || !ids.length || !st.visible || st.tr) return;
       var i = ids.length === 1 ? 0 : Math.floor(Math.random() * ids.length);
       if (i === st.photoIdx && ids.length > 1) i = (i + 1) % ids.length;
       st.photoIdx = i;
@@ -367,7 +373,7 @@
           next.style.backgroundImage = 'url("' + url + '")';
           next.className = 'dsh-bg on'; cur.className = 'dsh-bg';
           bgIdx = 1 - bgIdx;
-          root.className = 'dsh photo';
+          st.hasPhoto = true; setClass();
           setTimeout(function () { if (!/on/.test(cur.className)) cur.style.backgroundImage = 'none'; }, 2500);
         };
         img.src = url;
@@ -419,6 +425,8 @@
     return {
       el: root, show: show, hide: hide, toast: toast,
       isVisible: function () { return st.visible; },
+      setTransparent: function (on) { st.tr = !!on; setClass(); if (!on && st.visible && !st.hasPhoto) nextPhoto(); },
+      setHint: function (html) { q('.dsh-hint').innerHTML = html; },
       getGas: function () { return st.gas; },
       setGas: function (url) {
         st.gas = (url || '').replace(/\s+/g, '');

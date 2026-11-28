@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__dashWrapper) return;
-  var VER = '1.2.7';
+  var VER = '1.2.8';
   if (!/(^|\.)youtube\.com$/.test(location.hostname) || window.top !== window) return;
   window.__dashWrapper = true;
 
@@ -44,36 +44,54 @@
     return !!window.Dash || load('https://raw.githubusercontent.com/sergiokapone/tizen-dashboard/main/app/dash.js?t=' +
         Math.floor(Date.now() / 300000)) || load(CDN + 'dash.js');
   }
+  // what the video does while the clock is shown: 'pause' (default) or 'play' (clock see-through, video keeps going)
+  function mode() { try { return localStorage.getItem('dash.ytMode') === 'play' ? 'play' : 'pause'; } catch (e) { return 'pause'; } }
+  function play(v) { try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  function hint() {
+    var K = '<span class="k" style="background:', E = '"></span>';
+    return '<b>OK</b>, ' + K + '#e0c341' + E + ' или <b>Назад</b> &mdash; к YouTube &nbsp;&middot;&nbsp; ' +
+      K + '#2f7fd8' + E + ' &mdash; видео: <b>' + (mode() === 'play' ? 'играет' : 'пауза') + '</b>';
+  }
   function showClock() {
     if (!loadDash()) return;
     if (!document.body) return;
-    if (!dash) {
-      var K = '<span class="k" style="background:', E = '"></span>';
-      dash = Dash.mount(document.body, { hint: '<b>OK</b>, ' + K + '#e0c341' + E + ' или <b>Назад</b> &mdash; вернуться к YouTube' });
-    }
+    if (!dash) dash = Dash.mount(document.body, { hint: hint() });
     if (overlayOn()) return;
     var v = video();
     wasPlaying = !!(v && !v.paused && !v.ended);
-    if (v && wasPlaying) v.pause();
+    if (v && wasPlaying && mode() === 'pause') v.pause();
+    if (dash.setTransparent) dash.setTransparent(mode() === 'play');
+    if (dash.setHint) dash.setHint(hint());
     dash.show();
+  }
+  function toggleMode() {
+    var m = mode() === 'play' ? 'pause' : 'play';
+    try { localStorage.setItem('dash.ytMode', m); } catch (e) {}
+    var v = video();
+    if (v) { if (m === 'pause' && !v.paused) { wasPlaying = true; v.pause(); } else if (m === 'play' && wasPlaying) play(v); }
+    if (dash.setTransparent) dash.setTransparent(m === 'play');
+    if (dash.setHint) dash.setHint(hint());
+    dash.toast(m === 'play' ? 'Видео играет под часами' : 'Видео на паузе, пока открыты часы', 2500);
   }
   function hideClock() {
     if (!overlayOn()) return;
     dash.hide();
     var v = video();
-    if (v && wasPlaying) { try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    if (v && wasPlaying && v.paused) play(v);
     wasPlaying = false;
   }
 
   /* ---------- keys: registered BEFORE TizenTube, on window/capture ---------- */
-  try { tizen.tvinputdevice.registerKey('ColorF2Yellow'); } catch (e) {}
+  try { tizen.tvinputdevice.registerKey('ColorF2Yellow'); tizen.tvinputdevice.registerKey('ColorF3Blue'); } catch (e) {}
   function stop(e) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
   function onKey(e) {
     var k = e.keyCode || e.which;
     var yellow = k === 405 || e.key === 'ColorF2Yellow' || e.keyIdentifier === 'ColorF2Yellow';
     if (overlayOn()) {
       stop(e); // YouTube must not react while the clock is shown
-      if (e.type === 'keydown' && (yellow || k === 13 || k === 10009 || k === 27)) hideClock();
+      if (e.type !== 'keydown') return;
+      if (k === 406) toggleMode();                                  // blue: pause <-> play under the clock
+      else if (yellow || k === 13 || k === 10009 || k === 27) hideClock();
       return;
     }
     if (yellow) { stop(e); if (e.type === 'keydown') showClock(); }
