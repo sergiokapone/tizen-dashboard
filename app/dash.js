@@ -245,10 +245,16 @@
       });
       list.innerHTML = h;
     }
+    var firstInfo = true;
     function loadInfo() {
-      if (!st.gas) return;
+      if (!st.gas) { if (firstInfo) toast('Google не настроен (зелёная кнопка)', 4000); firstInfo = false; return; }
       getJSON(st.gas + (st.gas.indexOf('?') < 0 ? '?' : '&') + 'a=info', function (err, j, raw) {
-        if (err || j.error) { status('Google: ' + (err ? err.message : j.error)); return; }
+        if (err || j.error) {
+          var m = 'Google: ' + (err ? err.message : j.error);
+          status(m); if (firstInfo) toast(m, 8000); firstInfo = false; return;
+        }
+        if (firstInfo) toast('Google: ' + (j.photos || []).length + ' фото, ' + (j.events || []).length + ' событий', 5000);
+        firstInfo = false;
         st.info = j; ls('dash.info', raw);
         renderEvents(); renderCal();
         if (st.visible && !root.className.match(/photo/)) nextPhoto();
@@ -261,7 +267,7 @@
       if (i === st.photoIdx && ids.length > 1) i = (i + 1) % ids.length;
       st.photoIdx = i;
       getJSON(st.gas + (st.gas.indexOf('?') < 0 ? '?' : '&') + 'a=photo&id=' + encodeURIComponent(ids[i]), function (err, j) {
-        if (err || !j.data) return;
+        if (err || !j.data) { status('Фото: ' + (err ? err.message : (j.error || 'нет данных'))); return; }
         var url = 'data:' + (j.mime || 'image/jpeg') + ';base64,' + j.data;
         var img = new Image();
         img.onload = function () {
