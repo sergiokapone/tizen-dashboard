@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__dashWrapper) return;
-  var VER = '1.2.0';
+  var VER = '1.2.5';
   if (!/(^|\.)youtube\.com$/.test(location.hostname) || window.top !== window) return;
   window.__dashWrapper = true;
 
@@ -24,10 +24,16 @@
     return false;
   }
 
-  // Google settings handed over by the clock page through window.name
+  // Google settings handed over by the clock page: #dashGas=... (stripped before YouTube sees it), or window.name
   try {
-    var cfg = JSON.parse(window.name || '{}');
-    if (cfg && typeof cfg.dashGas === 'string') localStorage.setItem('dash.gas', cfg.dashGas);
+    var m = /[#&]dashGas=([^&]*)/.exec(location.hash);
+    if (m) {
+      localStorage.setItem('dash.gas', decodeURIComponent(m[1]));
+      history.replaceState(null, '', location.href.split('#')[0]);
+    } else {
+      var cfg = JSON.parse(window.name || '{}');
+      if (cfg && typeof cfg.dashGas === 'string' && cfg.dashGas) localStorage.setItem('dash.gas', cfg.dashGas);
+    }
   } catch (e) {}
 
   /* ---------- overlay ---------- */

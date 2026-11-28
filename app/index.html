@@ -37,7 +37,7 @@
 (function () {
   'use strict';
   var YT_MODULE = 'npm/@foxreis/tizentube';
-  var WRAP_VER = '1.2.0'; // git tag v1.2.0 - the YouTube wrapper (app/yt.js + app/dash.js) is loaded from this tag
+  var WRAP_VER = '1.2.5'; // git tag v1.2.0 - the YouTube wrapper (app/yt.js + app/dash.js) is loaded from this tag
 
   var K = '<span class="k" style="background:', E = '"></span>';
   var dash = Dash.mount(document.body, {
@@ -77,8 +77,11 @@
       ws.send(JSON.stringify({ type: 5, payload: wrap })); // LaunchModule
       clearTimeout(timer);
       // hand the Google settings over to the YouTube page (different origin = different localStorage)
-      try { window.name = JSON.stringify({ dashGas: dash.getGas() || '' }); } catch (e) {}
-      setTimeout(function () { location.href = mod.appPath; }, 300);
+      // window.name is not reliable there; the #fragment is never sent to the server and yt.js strips it at once
+      var gas = dash.getGas() || '';
+      try { window.name = JSON.stringify({ dashGas: gas }); } catch (e) {}
+      var url = mod.appPath.split('#')[0] + (gas ? '#dashGas=' + encodeURIComponent(gas) : '');
+      setTimeout(function () { location.href = url; }, 300);
     };
   }
 
