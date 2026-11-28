@@ -5,257 +5,97 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Часы и погода</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #05070c; color: #e8ecf4; overflow: hidden;
-    font-family: "SamsungOneUI", "Samsung Sans", "Roboto", "Segoe UI", Arial, sans-serif; }
-  body { background: radial-gradient(ellipse at 20% 0%, #14213d 0%, #070a12 55%, #04050a 100%); }
-  #root { position: absolute; left: 4vw; right: 4vw; top: 5vh; bottom: 5vh; }
-  .left { position: absolute; left: 0; top: 0; width: 56%; bottom: 0; }
-  .right { position: absolute; right: 0; top: 0; width: 38%; }
-  #time { font-size: 15vw; font-weight: 200; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
-  #time .sec { font-size: 4vw; color: #7d8aa5; font-weight: 300; letter-spacing: 0; margin-left: 0.6vw; }
-  #date { font-size: 2.6vw; color: #c9d2e3; margin-top: 1.2vh; }
-  #date .wd { color: #f5c46b; }
-  .now { margin-top: 6vh; height: 9vw; position: relative; }
-  .now svg { width: 9vw; height: 9vw; position: absolute; left: 0; top: 0; }
-  .now .t { position: absolute; left: 10.5vw; top: 0; font-size: 6.5vw; font-weight: 300; line-height: 1; }
-  .now .d { position: absolute; left: 10.5vw; top: 6.6vw; font-size: 1.6vw; color: #c9d2e3; white-space: nowrap; }
-  .meta { font-size: 1.4vw; color: #8995ad; margin-top: 2vh; }
-  .meta span { margin-right: 2.2vw; white-space: nowrap; }
-  .cal { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-radius: 1.2vw; padding: 1.6vw 1.8vw; }
-  .cal h2 { margin: 0 0 1.2vw 0; font-weight: 400; font-size: 2vw; color: #e8ecf4; }
-  .cal table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .cal th { font-weight: 400; font-size: 1.2vw; color: #7d8aa5; padding-bottom: 0.6vw; }
-  .cal td { text-align: center; font-size: 1.55vw; height: 3.3vw; color: #c9d2e3; }
-  .cal td.we, .cal th.we { color: #e48a8a; }
-  .cal td.other { color: #3a4255; }
-  .cal td.today span { display: inline-block; width: 3vw; height: 3vw; line-height: 3vw; border-radius: 50%;
-    background: #f5c46b; color: #10131b; font-weight: 600; }
-  .fc { position: absolute; left: 0; right: 0; bottom: 4vh; }
-  .fc .day { float: left; width: 16.66%; text-align: center; }
-  .fc .n { font-size: 1.4vw; color: #8995ad; }
-  .fc .day.today .n { color: #f5c46b; }
-  .fc svg { width: 4.2vw; height: 4.2vw; margin: 0.6vw 0; }
-  .fc .mx { font-size: 1.8vw; }
-  .fc .mn { font-size: 1.5vw; color: #7d8aa5; margin-left: 0.5vw; }
-  .fc .p { font-size: 1.15vw; color: #6fa8dc; height: 1.5vw; }
-  .hint { position: absolute; right: 0; bottom: -2vh; font-size: 1.05vw; color: #4b5568; }
-  .hint b { color: #8995ad; font-weight: 400; }
-  .hint .red { display: inline-block; width: 0.9vw; height: 0.9vw; background: #d64545; border-radius: 0.2vw; vertical-align: -0.1vw; }
-  #status { position: absolute; left: 0; bottom: -2vh; font-size: 1.05vw; color: #4b5568; }
-  #toast { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); background: rgba(20,26,40,0.95);
-    padding: 1.2vw 2.4vw; border-radius: 1vw; font-size: 1.8vw; display: none; }
+  html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; }
+  #setup { position: fixed; left: 15vw; right: 15vw; top: 25vh; z-index: 2147483600; display: none;
+    background: rgba(14,19,32,.97); border: 1px solid rgba(255,255,255,.12); border-radius: 1.2vw; padding: 2vw 2.5vw;
+    color: #e8ecf4; font: 1.5vw Arial, sans-serif; }
+  #setup h2 { margin: 0 0 1vw 0; font-weight: 400; font-size: 2vw; }
+  #setup input { width: 100%; box-sizing: border-box; font: 1.3vw monospace; padding: .8vw; border-radius: .6vw;
+    border: 1px solid #3e475c; background: #0a0e18; color: #e8ecf4; }
+  #setup p { color: #8995ad; font-size: 1.2vw; margin: 1vw 0 0 0; }
 </style>
 </head>
 <body>
-<div id="root">
-  <div class="left">
-    <div id="time">--:--</div>
-    <div id="date"></div>
-    <div class="now" id="now"></div>
-    <div class="meta" id="meta"></div>
-  </div>
-  <div class="right"><div class="cal" id="cal"></div></div>
-  <div class="fc" id="fc"></div>
-  <div id="status"></div>
-  <div class="hint"><b>OK</b> или <span class="red"></span> &mdash; YouTube (обратно &mdash; <span class="red" style="background:#e0c341"></span>) &nbsp;&middot;&nbsp; <b>Назад</b> &mdash; меню TizenBrew</div>
+<div id="setup">
+  <h2>Google: фото и календарь</h2>
+  <input id="gas" type="text" placeholder="https://script.google.com/macros/s/.../exec">
+  <p>Адрес веб-приложения Apps Script. Сохраняется только на этом телевизоре. Пустое поле — выключить.<br>
+     «Назад» или зелёная кнопка — закрыть.</p>
 </div>
-<div id="toast"></div>
+<script src="dash.js"></script>
 <script>
 (function () {
   'use strict';
-  var LAT = 50.45, LON = 30.52, CITY = 'Киев';
   var YT_MODULE = 'npm/@foxreis/tizentube';
-  var WRAP_VER = '1.1.2'; // git tag v1.1.2 - bump together with app/yt.js changes
+  var WRAP_VER = '1.2.0'; // git tag v1.2.0 - the YouTube wrapper (app/yt.js + app/dash.js) is loaded from this tag
 
-  var MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-  var MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-  var WD = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
-  var WD_SHORT = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
-
-  function $(id) { return document.getElementById(id); }
-  function pad(n) { return n < 10 ? '0' + n : '' + n; }
-
-  /* ---------- clock & calendar ---------- */
-  var lastDay = -1;
-  function tick() {
-    var d = new Date();
-    $('time').innerHTML = d.getHours() + ':' + pad(d.getMinutes()) + '<span class="sec">' + pad(d.getSeconds()) + '</span>';
-    if (d.getDate() !== lastDay) {
-      lastDay = d.getDate();
-      $('date').innerHTML = '<span class="wd">' + WD[d.getDay()] + '</span>, ' + d.getDate() + ' ' + MONTHS_GEN[d.getMonth()] + ' ' + d.getFullYear();
-      renderCal(d);
-      if (lastWeather) renderWeather(lastWeather);
-    }
-  }
-
-  function renderCal(today) {
-    var y = today.getFullYear(), m = today.getMonth();
-    var first = new Date(y, m, 1);
-    var shift = (first.getDay() + 6) % 7; // Monday first
-    var start = new Date(y, m, 1 - shift);
-    var h = '<h2>' + MONTHS[m] + ' ' + y + '</h2><table><tr>';
-    var heads = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-    for (var i = 0; i < 7; i++) h += '<th' + (i >= 5 ? ' class="we"' : '') + '>' + heads[i] + '</th>';
-    h += '</tr>';
-    var rows = Math.ceil((shift + new Date(y, m + 1, 0).getDate()) / 7);
-    for (var r = 0; r < rows; r++) {
-      h += '<tr>';
-      for (var c = 0; c < 7; c++) {
-        var cd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + r * 7 + c);
-        var cls = [];
-        if (c >= 5) cls.push('we');
-        if (cd.getMonth() !== m) cls.push('other');
-        if (cd.getMonth() === m && cd.getDate() === today.getDate()) cls.push('today');
-        h += '<td class="' + cls.join(' ') + '"><span>' + cd.getDate() + '</span></td>';
-      }
-      h += '</tr>';
-    }
-    $('cal').innerHTML = h + '</table>';
-  }
-
-  /* ---------- weather ---------- */
-  var WMO = {
-    0: ['Ясно', 'clear'], 1: ['Преимущественно ясно', 'clear'], 2: ['Переменная облачность', 'partly'], 3: ['Пасмурно', 'cloud'],
-    45: ['Туман', 'fog'], 48: ['Изморозь, туман', 'fog'],
-    51: ['Слабая морось', 'rain'], 53: ['Морось', 'rain'], 55: ['Сильная морось', 'rain'],
-    56: ['Ледяная морось', 'sleet'], 57: ['Ледяная морось', 'sleet'],
-    61: ['Небольшой дождь', 'rain'], 63: ['Дождь', 'rain'], 65: ['Сильный дождь', 'rain'],
-    66: ['Ледяной дождь', 'sleet'], 67: ['Ледяной дождь', 'sleet'],
-    71: ['Небольшой снег', 'snow'], 73: ['Снег', 'snow'], 75: ['Сильный снег', 'snow'], 77: ['Снежная крупа', 'snow'],
-    80: ['Ливень', 'rain'], 81: ['Ливень', 'rain'], 82: ['Сильный ливень', 'rain'],
-    85: ['Снегопад', 'snow'], 86: ['Сильный снегопад', 'snow'],
-    95: ['Гроза', 'storm'], 96: ['Гроза с градом', 'storm'], 99: ['Гроза с градом', 'storm']
-  };
-  function wmo(code) { return WMO[code] || ['—', 'cloud']; }
-
-  var SUN = '<circle cx="32" cy="32" r="11" fill="#f5c46b"/><g stroke="#f5c46b" stroke-width="3.5" stroke-linecap="round">' +
-    '<line x1="32" y1="6" x2="32" y2="13"/><line x1="32" y1="51" x2="32" y2="58"/><line x1="6" y1="32" x2="13" y2="32"/><line x1="51" y1="32" x2="58" y2="32"/>' +
-    '<line x1="13.6" y1="13.6" x2="18.5" y2="18.5"/><line x1="45.5" y1="45.5" x2="50.4" y2="50.4"/><line x1="13.6" y1="50.4" x2="18.5" y2="45.5"/><line x1="45.5" y1="18.5" x2="50.4" y2="13.6"/></g>';
-  var MOON = '<path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="#c9d2e3"/>';
-  function cloudPath(dx, dy, fill) {
-    return '<path transform="translate(' + dx + ',' + dy + ')" d="M18 46h28a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 18 46z" fill="' + fill + '"/>';
-  }
-  function icon(kind, isDay) {
-    var s = '<svg viewBox="0 0 64 64">';
-    var light = isDay === false ? '<g transform="translate(-6,-8) scale(0.8)">' + MOON + '</g>' : '<g transform="translate(-6,-8) scale(0.8)">' + SUN + '</g>';
-    if (kind === 'clear') s += isDay === false ? MOON : SUN;
-    else if (kind === 'partly') s += light + cloudPath(4, 2, '#aab4c8');
-    else if (kind === 'cloud') s += cloudPath(0, -2, '#8995ad');
-    else if (kind === 'fog') s += cloudPath(0, -8, '#7d8aa5') + '<g stroke="#7d8aa5" stroke-width="3" stroke-linecap="round"><line x1="12" y1="46" x2="52" y2="46"/><line x1="16" y1="53" x2="48" y2="53"/></g>';
-    else {
-      s += cloudPath(0, -8, kind === 'storm' ? '#6b7489' : '#8995ad');
-      if (kind === 'rain' || kind === 'sleet') s += '<g stroke="#6fa8dc" stroke-width="3" stroke-linecap="round"><line x1="22" y1="44" x2="19" y2="52"/><line x1="32" y1="44" x2="29" y2="52"/><line x1="42" y1="44" x2="39" y2="52"/></g>';
-      if (kind === 'snow' || kind === 'sleet') s += '<g fill="#e8ecf4"><circle cx="24" cy="56" r="2.6"/><circle cx="34" cy="51" r="2.6"/><circle cx="44" cy="57" r="2.6"/></g>';
-      if (kind === 'storm') s += '<path d="M34 40l-8 12h6l-4 10 12-14h-6l4-8z" fill="#f5c46b"/>';
-    }
-    return s + '</svg>';
-  }
-  function deg(t) { var v = Math.round(t); return (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v) + '°'; }
-
-  var lastWeather = null;
-  function renderWeather(w) {
-    var c = w.current, info = wmo(c.weather_code);
-    $('now').innerHTML = icon(info[1], c.is_day === 1) + '<div class="t">' + deg(c.temperature_2m) + '</div>' +
-      '<div class="d">' + info[0] + ' &middot; ' + CITY + '</div>';
-    $('meta').innerHTML = '<span>Ощущается ' + deg(c.apparent_temperature) + '</span>' +
-      '<span>Ветер ' + Math.round(c.wind_speed_10m / 3.6) + ' м/с</span>' +
-      '<span>Влажность ' + c.relative_humidity_2m + '%</span>' +
-      (w.daily.sunrise ? '<span>Восход ' + w.daily.sunrise[0].slice(11) + ' &middot; закат ' + w.daily.sunset[0].slice(11) + '</span>' : '');
-    var d = w.daily, h = '', todayStr = isoDate(new Date());
-    for (var i = 0; i < d.time.length && i < 6; i++) {
-      var p = d.time[i].split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]);
-      var isToday = d.time[i] === todayStr;
-      var name = isToday ? 'Сегодня' : (WD_SHORT[dt.getDay()] + ', ' + dt.getDate());
-      var pr = d.precipitation_probability_max ? d.precipitation_probability_max[i] : null;
-      h += '<div class="day' + (isToday ? ' today' : '') + '"><div class="n">' + name + '</div>' + icon(wmo(d.weather_code[i])[1], true) +
-        '<div><span class="mx">' + deg(d.temperature_2m_max[i]) + '</span><span class="mn">' + deg(d.temperature_2m_min[i]) + '</span></div>' +
-        '<div class="p">' + (pr != null && pr >= 20 ? 'осадки ' + pr + '%' : '') + '</div></div>';
-    }
-    $('fc').innerHTML = h;
-  }
-  function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-
-  function loadWeather() {
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
-      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day' +
-      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset' +
-      '&timezone=Europe%2FKyiv&forecast_days=6';
-    var x = new XMLHttpRequest();
-    x.open('GET', url, true);
-    x.timeout = 20000;
-    x.onload = function () {
-      try {
-        var w = JSON.parse(x.responseText);
-        if (!w.current) throw new Error('no data');
-        lastWeather = w;
-        try { localStorage.setItem('dash.weather', x.responseText); } catch (e) {}
-        renderWeather(w);
-        var t = new Date();
-        $('status').textContent = 'Погода обновлена в ' + t.getHours() + ':' + pad(t.getMinutes());
-      } catch (e) { $('status').textContent = 'Погода: ошибка данных'; }
-    };
-    x.onerror = x.ontimeout = function () { $('status').textContent = 'Погода: нет связи, повтор через минуту'; setTimeout(loadWeather, 60000); };
-    x.send();
-  }
+  var K = '<span class="k" style="background:', E = '"></span>';
+  var dash = Dash.mount(document.body, {
+    hint: '<b>OK</b>, ' + K + '#d64545' + E + ' или ' + K + '#e0c341' + E + ' &mdash; YouTube &nbsp;&middot;&nbsp; ' +
+          K + '#4caf50' + E + ' &mdash; настройка Google &nbsp;&middot;&nbsp; <b>Назад</b> &mdash; меню TizenBrew'
+  });
+  dash.show();
 
   /* ---------- launching TizenTube through the TizenBrew service ---------- */
-  function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; }
   var launching = false;
   function launchYouTube() {
     if (launching) return;
     launching = true;
-    toast('Запуск YouTube…');
+    dash.toast('Запуск YouTube…');
     var ws;
-    try { ws = new WebSocket('ws://127.0.0.1:8081'); } catch (e) { launching = false; toast('Нет связи с TizenBrew'); return; }
-    var timer = setTimeout(function () { launching = false; toast('TizenBrew не ответил. Нажмите «Назад» и запустите TizenTube из меню.'); }, 15000);
+    try { ws = new WebSocket('ws://127.0.0.1:8081'); } catch (e) { launching = false; dash.toast('Нет связи с TizenBrew', 4000); return; }
+    var timer = setTimeout(function () { launching = false; dash.toast('TizenBrew не ответил. Нажмите «Назад» и запустите TizenTube из меню.', 6000); }, 15000);
     ws.onopen = function () { ws.send(JSON.stringify({ type: 4, payload: false })); }; // GetModules
     ws.onmessage = function (ev) {
       var msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (msg.type !== 4 || !msg.payload) return;
-      var mod = null;
-      for (var i = 0; i < msg.payload.length; i++) if (msg.payload[i].fullName === YT_MODULE) mod = msg.payload[i];
-      if (!mod) { for (i = 0; i < msg.payload.length; i++) if (/tizentube/i.test(msg.payload[i].fullName)) mod = msg.payload[i]; }
-      if (!mod) { clearTimeout(timer); launching = false; toast('Модуль TizenTube не найден в TizenBrew'); return; }
+      var mod = null, i;
+      for (i = 0; i < msg.payload.length; i++) if (msg.payload[i].fullName === YT_MODULE) mod = msg.payload[i];
+      if (!mod) for (i = 0; i < msg.payload.length; i++) if (/tizentube/i.test(msg.payload[i].fullName)) mod = msg.payload[i];
+      if (!mod) { clearTimeout(timer); launching = false; dash.toast('Модуль TizenTube не найден в TizenBrew', 5000); return; }
       try { for (i = 0; i < mod.keys.length; i++) tizen.tvinputdevice.registerKey(mod.keys[i]); } catch (e) {}
       // TizenTube's own background service, as TizenBrew would start it
       if (mod.serviceFile) ws.send(JSON.stringify({ type: 6, payload: mod })); // StartService
-      // inject our wrapper (app/yt.js) instead: it loads TizenTube's script and adds "back to the clock"
+      // inject our wrapper (app/yt.js): loads TizenTube's script + clock overlay on the yellow key
       var wrap = {};
       for (var k in mod) if (mod.hasOwnProperty(k)) wrap[k] = mod[k];
-      // own name: TizenBrew caches injected scripts by fullName, and the plain name is already
-      // cached with a 404 text from when the dashboard itself was launched
-      // versioned name: a new release is never shadowed by an old cached wrapper
+      // versioned name: TizenBrew caches injected scripts by fullName
       wrap.fullName = 'gh/sergiokapone/tizen-dashboard@' + WRAP_VER;
       wrap.name = 'sergiokapone/tizen-dashboard';
       wrap.mainFile = 'app/yt.js';
       wrap.serviceFile = undefined;
       ws.send(JSON.stringify({ type: 5, payload: wrap })); // LaunchModule
       clearTimeout(timer);
+      // hand the Google settings over to the YouTube page (different origin = different localStorage)
+      try { window.name = JSON.stringify({ dashGas: dash.getGas() || '' }); } catch (e) {}
       setTimeout(function () { location.href = mod.appPath; }, 300);
     };
   }
 
+  /* ---------- Google settings (green key) ---------- */
+  var setup = document.getElementById('setup'), input = document.getElementById('gas');
+  function setupOpen() { return setup.style.display === 'block'; }
+  function openSetup() { input.value = dash.getGas(); setup.style.display = 'block'; input.focus(); }
+  function closeSetup() { dash.setGas(input.value); input.blur(); setup.style.display = 'none'; }
+  input.addEventListener('input', function () { dash.setGas(input.value); }); // saved on every change
+
   /* ---------- keys ---------- */
-  // register colour keys, otherwise the TV handles them itself (yellow opened the stock YouTube app)
   ['ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue'].forEach(function (n) {
     try { tizen.tvinputdevice.registerKey(n); } catch (e) {}
   });
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
-    if (k === 404 || k === 406) { e.preventDefault(); return; }
+    if (setupOpen()) {
+      if (k === 10009 || k === 404 || k === 27) { e.preventDefault(); closeSetup(); }
+      return;
+    }
+    if (k === 404) { e.preventDefault(); openSetup(); return; }
+    if (k === 406) { e.preventDefault(); return; }
     if (k === 13 || k === 403 || k === 405) { e.preventDefault(); launchYouTube(); }
     else if (k === 10009) { e.preventDefault(); if (history.length > 1) history.back(); else { try { tizen.application.getCurrentApplication().exit(); } catch (x) {} } }
   });
 
-  /* keep the screen on while the dashboard is shown */
   try { tizen.power.request('SCREEN', 'SCREEN_NORMAL'); } catch (e) {}
-
-  try { var cached = localStorage.getItem('dash.weather'); if (cached) { lastWeather = JSON.parse(cached); } } catch (e) {}
-  tick();
-  if (lastWeather) renderWeather(lastWeather);
-  setInterval(tick, 1000);
-  loadWeather();
-  setInterval(loadWeather, 15 * 60 * 1000);
 })();
 </script>
 </body>

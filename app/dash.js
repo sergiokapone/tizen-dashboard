@@ -1,0 +1,317 @@
+/* Clock / calendar / weather / Google photos + events screen.
+   Used by app/index.html (stand-alone page) and by app/yt.js (overlay on top of YouTube).
+   ES5 only (Tizen 5 = Chromium 63).
+
+   var d = Dash.mount(rootElement, { hint: 'html' });
+   d.show(); d.hide(); d.setGas(url); d.toast(text);                                     */
+(function () {
+  'use strict';
+  if (window.Dash) return;
+
+  var LAT = 50.45, LON = 30.52, CITY = 'Киев';
+  var PHOTO_MS = 60 * 1000, INFO_MS = 15 * 60 * 1000, WEATHER_MS = 15 * 60 * 1000;
+
+  var MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  var MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  var WD = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  var WD_SHORT = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+
+  var CSS = [
+    '.dsh{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;overflow:hidden;color:#e8ecf4;',
+    ' font-family:"SamsungOneUI","Samsung Sans",Roboto,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.25;',
+    ' background:radial-gradient(ellipse at 20% 0%,#14213d 0%,#070a12 55%,#04050a 100%)}',
+    '.dsh *{box-sizing:content-box}',
+    '.dsh-bg{position:absolute;left:0;top:0;right:0;bottom:0;background-size:cover;background-position:center;opacity:0;transition:opacity 2s}',
+    '.dsh-bg.on{opacity:1}',
+    '.dsh-shade{position:absolute;left:0;top:0;right:0;bottom:0;display:none;',
+    ' background:linear-gradient(90deg,rgba(4,6,12,.82) 0%,rgba(4,6,12,.45) 50%,rgba(4,6,12,.7) 100%),linear-gradient(0deg,rgba(4,6,12,.85) 0%,rgba(4,6,12,0) 45%)}',
+    '.dsh.photo .dsh-shade{display:block}',
+    '.dsh-root{position:absolute;left:4vw;right:4vw;top:5vh;bottom:5vh}',
+    '.dsh-left{position:absolute;left:0;top:0;width:56%;bottom:0}',
+    '.dsh-right{position:absolute;right:0;top:0;width:36%}',
+    '.dsh-time{font-size:15vw;font-weight:200;line-height:1;letter-spacing:-.02em;white-space:nowrap;text-shadow:0 .3vw 1.5vw rgba(0,0,0,.5)}',
+    '.dsh-time .sec{font-size:4vw;color:#9aa6bf;font-weight:300;letter-spacing:0;margin-left:.6vw}',
+    '.dsh-date{font-size:2.6vw;color:#d5dced;margin-top:1.2vh;text-shadow:0 .2vw 1vw rgba(0,0,0,.6)}',
+    '.dsh-date .wd{color:#f5c46b}',
+    '.dsh-now{margin-top:5vh;height:9vw;position:relative}',
+    '.dsh-now svg{width:9vw;height:9vw;position:absolute;left:0;top:0}',
+    '.dsh-now .t{position:absolute;left:10.5vw;top:0;font-size:6.5vw;font-weight:300;line-height:1}',
+    '.dsh-now .d{position:absolute;left:10.5vw;top:6.6vw;font-size:1.6vw;color:#d5dced;white-space:nowrap}',
+    '.dsh-meta{font-size:1.4vw;color:#9aa6bf;margin-top:2vh}',
+    '.dsh-meta span{margin-right:2.2vw;white-space:nowrap}',
+    '.dsh-box{background:rgba(10,14,24,.55);border:1px solid rgba(255,255,255,.08);border-radius:1.2vw;padding:1.3vw 1.6vw}',
+    '.dsh-cal h2{margin:0 0 .8vw 0;font-weight:400;font-size:1.8vw;color:#e8ecf4}',
+    '.dsh-cal table{width:100%;border-collapse:collapse;table-layout:fixed}',
+    '.dsh-cal th{font-weight:400;font-size:1.1vw;color:#8995ad;padding-bottom:.4vw}',
+    '.dsh-cal td{text-align:center;font-size:1.4vw;height:2.7vw;color:#d5dced;padding:0}',
+    '.dsh-cal td.we,.dsh-cal th.we{color:#e48a8a}',
+    '.dsh-cal td.other{color:#3e475c}',
+    '.dsh-cal td.today span{display:inline-block;width:2.5vw;height:2.5vw;line-height:2.5vw;border-radius:50%;background:#f5c46b;color:#10131b;font-weight:600}',
+    '.dsh-cal td.ev span{border-bottom:.25vw solid #6fa8dc}',
+    '.dsh-ev{margin-top:1.2vw;display:none}',
+    '.dsh-ev.on{display:block}',
+    '.dsh-ev h3{margin:0 0 .6vw 0;font-weight:400;font-size:1.3vw;color:#8995ad}',
+    '.dsh-ev .e{font-size:1.3vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.25vw 0}',
+    '.dsh-ev .e i{display:inline-block;width:.7vw;height:.7vw;border-radius:50%;margin-right:.7vw;vertical-align:.1vw}',
+    '.dsh-ev .e b{font-weight:400;color:#f5c46b;display:inline-block;min-width:8.5vw}',
+    '.dsh-ev .none{font-size:1.2vw;color:#5b6479}',
+    '.dsh-fc{position:absolute;left:0;right:0;bottom:4vh}',
+    '.dsh-fc .day{float:left;width:16.66%;text-align:center}',
+    '.dsh-fc .n{font-size:1.4vw;color:#9aa6bf}',
+    '.dsh-fc .day.today .n{color:#f5c46b}',
+    '.dsh-fc svg{width:4.2vw;height:4.2vw;margin:.6vw 0}',
+    '.dsh-fc .mx{font-size:1.8vw}',
+    '.dsh-fc .mn{font-size:1.5vw;color:#8995ad;margin-left:.5vw}',
+    '.dsh-fc .p{font-size:1.15vw;color:#6fa8dc;height:1.5vw}',
+    '.dsh-hint{position:absolute;right:0;bottom:-2vh;font-size:1.05vw;color:#6b7489}',
+    '.dsh-hint b{color:#9aa6bf;font-weight:400}',
+    '.dsh-hint .k{display:inline-block;width:.9vw;height:.9vw;border-radius:.2vw;vertical-align:-.1vw}',
+    '.dsh-status{position:absolute;left:0;bottom:-2vh;font-size:1.05vw;color:#5b6479}',
+    '.dsh-toast{position:absolute;left:50%;top:45%;transform:translateX(-50%);background:rgba(20,26,40,.95);',
+    ' padding:1.2vw 2.4vw;border-radius:1vw;font-size:1.8vw;display:none;max-width:70vw;text-align:center}'
+  ].join('');
+
+  var WMO = {
+    0: ['Ясно', 'clear'], 1: ['Преимущественно ясно', 'clear'], 2: ['Переменная облачность', 'partly'], 3: ['Пасмурно', 'cloud'],
+    45: ['Туман', 'fog'], 48: ['Изморозь, туман', 'fog'],
+    51: ['Слабая морось', 'rain'], 53: ['Морось', 'rain'], 55: ['Сильная морось', 'rain'],
+    56: ['Ледяная морось', 'sleet'], 57: ['Ледяная морось', 'sleet'],
+    61: ['Небольшой дождь', 'rain'], 63: ['Дождь', 'rain'], 65: ['Сильный дождь', 'rain'],
+    66: ['Ледяной дождь', 'sleet'], 67: ['Ледяной дождь', 'sleet'],
+    71: ['Небольшой снег', 'snow'], 73: ['Снег', 'snow'], 75: ['Сильный снег', 'snow'], 77: ['Снежная крупа', 'snow'],
+    80: ['Ливень', 'rain'], 81: ['Ливень', 'rain'], 82: ['Сильный ливень', 'rain'],
+    85: ['Снегопад', 'snow'], 86: ['Сильный снегопад', 'snow'],
+    95: ['Гроза', 'storm'], 96: ['Гроза с градом', 'storm'], 99: ['Гроза с градом', 'storm']
+  };
+  function wmo(code) { return WMO[code] || ['—', 'cloud']; }
+
+  var SUN = '<circle cx="32" cy="32" r="11" fill="#f5c46b"/><g stroke="#f5c46b" stroke-width="3.5" stroke-linecap="round">' +
+    '<line x1="32" y1="6" x2="32" y2="13"/><line x1="32" y1="51" x2="32" y2="58"/><line x1="6" y1="32" x2="13" y2="32"/><line x1="51" y1="32" x2="58" y2="32"/>' +
+    '<line x1="13.6" y1="13.6" x2="18.5" y2="18.5"/><line x1="45.5" y1="45.5" x2="50.4" y2="50.4"/><line x1="13.6" y1="50.4" x2="18.5" y2="45.5"/><line x1="45.5" y1="18.5" x2="50.4" y2="13.6"/></g>';
+  var MOON = '<path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="#c9d2e3"/>';
+  function cloudPath(dx, dy, fill) {
+    return '<path transform="translate(' + dx + ',' + dy + ')" d="M18 46h28a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 18 46z" fill="' + fill + '"/>';
+  }
+  function icon(kind, isDay) {
+    var s = '<svg viewBox="0 0 64 64">';
+    var light = '<g transform="translate(-6,-8) scale(0.8)">' + (isDay === false ? MOON : SUN) + '</g>';
+    if (kind === 'clear') s += isDay === false ? MOON : SUN;
+    else if (kind === 'partly') s += light + cloudPath(4, 2, '#aab4c8');
+    else if (kind === 'cloud') s += cloudPath(0, -2, '#8995ad');
+    else if (kind === 'fog') s += cloudPath(0, -8, '#7d8aa5') + '<g stroke="#7d8aa5" stroke-width="3" stroke-linecap="round"><line x1="12" y1="46" x2="52" y2="46"/><line x1="16" y1="53" x2="48" y2="53"/></g>';
+    else {
+      s += cloudPath(0, -8, kind === 'storm' ? '#6b7489' : '#8995ad');
+      if (kind === 'rain' || kind === 'sleet') s += '<g stroke="#6fa8dc" stroke-width="3" stroke-linecap="round"><line x1="22" y1="44" x2="19" y2="52"/><line x1="32" y1="44" x2="29" y2="52"/><line x1="42" y1="44" x2="39" y2="52"/></g>';
+      if (kind === 'snow' || kind === 'sleet') s += '<g fill="#e8ecf4"><circle cx="24" cy="56" r="2.6"/><circle cx="34" cy="51" r="2.6"/><circle cx="44" cy="57" r="2.6"/></g>';
+      if (kind === 'storm') s += '<path d="M34 40l-8 12h6l-4 10 12-14h-6l4-8z" fill="#f5c46b"/>';
+    }
+    return s + '</svg>';
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function deg(t) { var v = Math.round(t); return (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v) + '°'; }
+  function isoDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ls(k, v) {
+    try { if (arguments.length > 1) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } else return localStorage.getItem(k); } catch (e) {}
+    return null;
+  }
+  function getJSON(url, cb, timeout) {
+    var x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.timeout = timeout || 30000;
+    x.onload = function () {
+      if (x.status !== 200) return cb(new Error('HTTP ' + x.status));
+      var j; try { j = JSON.parse(x.responseText); } catch (e) { return cb(e); }
+      cb(null, j, x.responseText);
+    };
+    x.onerror = function () { cb(new Error('network')); };
+    x.ontimeout = function () { cb(new Error('timeout')); };
+    x.send();
+  }
+
+  function mount(host, opts) {
+    opts = opts || {};
+    if (!document.getElementById('dsh-css')) {
+      var st = document.createElement('style'); st.id = 'dsh-css'; st.textContent = CSS;
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var root = document.createElement('div');
+    root.className = 'dsh';
+    root.innerHTML =
+      '<div class="dsh-bg"></div><div class="dsh-bg"></div><div class="dsh-shade"></div>' +
+      '<div class="dsh-root"><div class="dsh-left"><div class="dsh-time">--:--</div><div class="dsh-date"></div>' +
+      '<div class="dsh-now"></div><div class="dsh-meta"></div></div>' +
+      '<div class="dsh-right"><div class="dsh-box"><div class="dsh-cal"></div>' +
+      '<div class="dsh-ev"><h3>Ближайшие события</h3><div class="list"></div></div></div></div>' +
+      '<div class="dsh-fc"></div><div class="dsh-status"></div><div class="dsh-hint">' + (opts.hint || '') + '</div></div>' +
+      '<div class="dsh-toast"></div>';
+    host.appendChild(root);
+    function q(c) { return root.querySelector(c); }
+    var bgs = root.querySelectorAll('.dsh-bg'), bgIdx = 0;
+
+    var st = { weather: null, info: null, lastDay: -1, gas: ls('dash.gas') || '', photoIdx: -1, timers: [], visible: false };
+
+    /* ----- clock & calendar ----- */
+    function tick() {
+      var d = new Date();
+      q('.dsh-time').innerHTML = d.getHours() + ':' + pad(d.getMinutes()) + '<span class="sec">' + pad(d.getSeconds()) + '</span>';
+      if (d.getDate() !== st.lastDay) {
+        st.lastDay = d.getDate();
+        q('.dsh-date').innerHTML = '<span class="wd">' + WD[d.getDay()] + '</span>, ' + d.getDate() + ' ' + MONTHS_GEN[d.getMonth()] + ' ' + d.getFullYear();
+        renderCal(); renderWeather(); renderEvents();
+      }
+    }
+    function eventDays() {
+      var map = {};
+      if (st.info && st.info.events) st.info.events.forEach(function (e) {
+        map[e.all ? e.s : isoDate(new Date(e.s))] = 1;
+      });
+      return map;
+    }
+    function renderCal() {
+      var today = new Date(), y = today.getFullYear(), m = today.getMonth(), evd = eventDays();
+      var shift = (new Date(y, m, 1).getDay() + 6) % 7;
+      var h = '<h2>' + MONTHS[m] + ' ' + y + '</h2><table><tr>';
+      var heads = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+      for (var i = 0; i < 7; i++) h += '<th' + (i >= 5 ? ' class="we"' : '') + '>' + heads[i] + '</th>';
+      h += '</tr>';
+      var rows = Math.ceil((shift + new Date(y, m + 1, 0).getDate()) / 7);
+      for (var r = 0; r < rows; r++) {
+        h += '<tr>';
+        for (var c = 0; c < 7; c++) {
+          var cd = new Date(y, m, 1 - shift + r * 7 + c), cls = [];
+          if (c >= 5) cls.push('we');
+          if (cd.getMonth() !== m) cls.push('other');
+          if (cd.getMonth() === m && cd.getDate() === today.getDate()) cls.push('today');
+          if (evd[isoDate(cd)]) cls.push('ev');
+          h += '<td class="' + cls.join(' ') + '"><span>' + cd.getDate() + '</span></td>';
+        }
+        h += '</tr>';
+      }
+      q('.dsh-cal').innerHTML = h + '</table>';
+    }
+
+    /* ----- weather ----- */
+    function renderWeather() {
+      var w = st.weather; if (!w || !w.current) return;
+      var c = w.current, info = wmo(c.weather_code);
+      q('.dsh-now').innerHTML = icon(info[1], c.is_day === 1) + '<div class="t">' + deg(c.temperature_2m) + '</div>' +
+        '<div class="d">' + info[0] + ' &middot; ' + CITY + '</div>';
+      q('.dsh-meta').innerHTML = '<span>Ощущается ' + deg(c.apparent_temperature) + '</span>' +
+        '<span>Ветер ' + Math.round(c.wind_speed_10m / 3.6) + ' м/с</span>' +
+        '<span>Влажность ' + c.relative_humidity_2m + '%</span>' +
+        (w.daily.sunrise ? '<span>Восход ' + w.daily.sunrise[0].slice(11) + ' &middot; закат ' + w.daily.sunset[0].slice(11) + '</span>' : '');
+      var d = w.daily, h = '', todayStr = isoDate(new Date()), n = 0;
+      for (var i = 0; i < d.time.length && n < 6; i++) {
+        if (d.time[i] < todayStr) continue;
+        n++;
+        var p = d.time[i].split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]), isToday = d.time[i] === todayStr;
+        var pr = d.precipitation_probability_max ? d.precipitation_probability_max[i] : null;
+        h += '<div class="day' + (isToday ? ' today' : '') + '"><div class="n">' + (isToday ? 'Сегодня' : WD_SHORT[dt.getDay()] + ', ' + dt.getDate()) + '</div>' +
+          icon(wmo(d.weather_code[i])[1], true) +
+          '<div><span class="mx">' + deg(d.temperature_2m_max[i]) + '</span><span class="mn">' + deg(d.temperature_2m_min[i]) + '</span></div>' +
+          '<div class="p">' + (pr != null && pr >= 20 ? 'осадки ' + pr + '%' : '') + '</div></div>';
+      }
+      q('.dsh-fc').innerHTML = h;
+    }
+    function loadWeather() {
+      getJSON('https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+        '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day' +
+        '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset' +
+        '&timezone=Europe%2FKyiv&forecast_days=7', function (err, w, raw) {
+          if (err || !w.current) { status('Погода: нет связи'); return; }
+          st.weather = w; ls('dash.weather', raw); renderWeather();
+          var t = new Date(); status('Обновлено в ' + t.getHours() + ':' + pad(t.getMinutes()));
+        });
+    }
+    function status(s) { q('.dsh-status').textContent = s; }
+
+    /* ----- Google: events + photos (Apps Script web app) ----- */
+    function renderEvents() {
+      var box = q('.dsh-ev'), list = q('.dsh-ev .list');
+      if (!st.gas || !st.info) { box.className = 'dsh-ev'; return; }
+      box.className = 'dsh-ev on';
+      var ev = st.info.events || [], now = new Date(), today = isoDate(now);
+      var tomorrow = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+      if (!ev.length) { list.innerHTML = '<div class="none">Событий на неделю нет</div>'; return; }
+      var h = '';
+      ev.slice(0, 6).forEach(function (e) {
+        var d = e.all ? (function () { var p = e.s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); })() : new Date(e.s);
+        var ds = isoDate(d);
+        var day = ds === today ? 'Сегодня' : ds === tomorrow ? 'Завтра' : WD_SHORT[d.getDay()] + ', ' + d.getDate();
+        var time = e.all ? '' : ' ' + d.getHours() + ':' + pad(d.getMinutes());
+        h += '<div class="e"><i style="background:' + esc(e.c || '#6fa8dc') + '"></i><b>' + day + time + '</b>' + esc(e.t) + '</div>';
+      });
+      list.innerHTML = h;
+    }
+    function loadInfo() {
+      if (!st.gas) return;
+      getJSON(st.gas + (st.gas.indexOf('?') < 0 ? '?' : '&') + 'a=info', function (err, j, raw) {
+        if (err || j.error) { status('Google: ' + (err ? err.message : j.error)); return; }
+        st.info = j; ls('dash.info', raw);
+        renderEvents(); renderCal();
+        if (st.visible && !root.className.match(/photo/)) nextPhoto();
+      }, 60000);
+    }
+    function nextPhoto() {
+      var ids = st.info && st.info.photos;
+      if (!st.gas || !ids || !ids.length || !st.visible) return;
+      var i = ids.length === 1 ? 0 : Math.floor(Math.random() * ids.length);
+      if (i === st.photoIdx && ids.length > 1) i = (i + 1) % ids.length;
+      st.photoIdx = i;
+      getJSON(st.gas + (st.gas.indexOf('?') < 0 ? '?' : '&') + 'a=photo&id=' + encodeURIComponent(ids[i]), function (err, j) {
+        if (err || !j.data) return;
+        var url = 'data:' + (j.mime || 'image/jpeg') + ';base64,' + j.data;
+        var img = new Image();
+        img.onload = function () {
+          var next = bgs[1 - bgIdx], cur = bgs[bgIdx];
+          next.style.backgroundImage = 'url("' + url + '")';
+          next.className = 'dsh-bg on'; cur.className = 'dsh-bg';
+          bgIdx = 1 - bgIdx;
+          root.className = 'dsh photo';
+          setTimeout(function () { if (!/on/.test(cur.className)) cur.style.backgroundImage = 'none'; }, 2500);
+        };
+        img.src = url;
+      }, 90000);
+    }
+
+    /* ----- lifecycle ----- */
+    function every(fn, ms) { st.timers.push(setInterval(fn, ms)); }
+    function show() {
+      if (st.visible) return;
+      st.visible = true; root.style.display = 'block'; st.lastDay = -1; tick();
+      every(tick, 1000);
+      every(loadWeather, WEATHER_MS);
+      every(loadInfo, INFO_MS);
+      every(nextPhoto, PHOTO_MS);
+      loadWeather(); loadInfo();
+    }
+    function hide() {
+      st.visible = false; root.style.display = 'none';
+      while (st.timers.length) clearInterval(st.timers.pop());
+    }
+    function toast(msg, ms) {
+      var t = q('.dsh-toast'); t.textContent = msg; t.style.display = msg ? 'block' : 'none';
+      if (ms) setTimeout(function () { t.style.display = 'none'; }, ms);
+    }
+
+    try { var w0 = ls('dash.weather'); if (w0) st.weather = JSON.parse(w0); } catch (e) {}
+    try { var i0 = ls('dash.info'); if (i0 && st.gas) st.info = JSON.parse(i0); } catch (e) {}
+    root.style.display = 'none';
+
+    return {
+      el: root, show: show, hide: hide, toast: toast,
+      isVisible: function () { return st.visible; },
+      getGas: function () { return st.gas; },
+      setGas: function (url) {
+        st.gas = (url || '').replace(/\s+/g, '');
+        ls('dash.gas', st.gas || null);
+        st.info = null; ls('dash.info', null);
+        renderEvents(); if (st.visible) loadInfo();
+      }
+    };
+  }
+
+  window.Dash = { mount: mount };
+})();

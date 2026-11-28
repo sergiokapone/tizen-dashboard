@@ -1,59 +1,99 @@
-/* Wrapper injected by TizenBrew into YouTube TV when YouTube is started from the dashboard.
+/* Wrapper injected by TizenBrew into YouTube TV when YouTube is started from the clock screen.
    1. Loads the original TizenTube user script (npm @foxreis/tizentube) unchanged.
-   2. Yellow key -> back to the clock dashboard.
-   3. After the TV wakes up (page hidden longer than AWAY_MS) -> back to the clock dashboard. */
+   2. Yellow key -> clock overlay on top of YouTube, video paused; OK / yellow / Back -> overlay off, video resumes.
+   3. After the TV wakes up (timers frozen / page hidden > AWAY_MS) -> the same overlay.
+   VER must equal the git tag this file is served from (see WRAP_VER in index.html). */
 (function () {
   'use strict';
   if (window.__dashWrapper) return;
-  var host = location.hostname;
-  var DASH = 'http://127.0.0.1:8081/module/' + encodeURIComponent('gh/sergiokapone/tizen-dashboard') + '/app/index.html';
-  if (!/(^|\.)youtube\.com$/.test(host) || window.top !== window) return;
+  var VER = '1.2.0';
+  if (!/(^|\.)youtube\.com$/.test(location.hostname) || window.top !== window) return;
   window.__dashWrapper = true;
 
-  function toDash() { location.href = DASH; }
+  var CDN = 'https://cdn.jsdelivr.net/gh/sergiokapone/tizen-dashboard@' + VER + '/app/';
+  var AWAY_MS = 2 * 60 * 1000;
 
-  // 2. yellow key - registered BEFORE TizenTube and on window/capture, so nothing can swallow it
+  function load(url) {
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, false);
+      x.send();
+      if (x.status === 200) { (0, eval)(x.responseText); return true; }
+      console.error('[dash] ' + url + ': HTTP ' + x.status);
+    } catch (e) { console.error('[dash] ' + url, e); }
+    return false;
+  }
+
+  // Google settings handed over by the clock page through window.name
+  try {
+    var cfg = JSON.parse(window.name || '{}');
+    if (cfg && typeof cfg.dashGas === 'string') localStorage.setItem('dash.gas', cfg.dashGas);
+  } catch (e) {}
+
+  /* ---------- overlay ---------- */
+  var dash = null, wasPlaying = false;
+  function video() { return document.querySelector('video'); }
+  function overlayOn() { return dash && dash.isVisible(); }
+  function showClock() {
+    if (!window.Dash && !load(CDN + 'dash.js')) return;
+    if (!document.body) return;
+    if (!dash) {
+      var K = '<span class="k" style="background:', E = '"></span>';
+      dash = Dash.mount(document.body, { hint: '<b>OK</b>, ' + K + '#e0c341' + E + ' или <b>Назад</b> &mdash; вернуться к YouTube' });
+    }
+    if (overlayOn()) return;
+    var v = video();
+    wasPlaying = !!(v && !v.paused && !v.ended);
+    if (v && wasPlaying) v.pause();
+    dash.show();
+  }
+  function hideClock() {
+    if (!overlayOn()) return;
+    dash.hide();
+    var v = video();
+    if (v && wasPlaying) { try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    wasPlaying = false;
+  }
+
+  /* ---------- keys: registered BEFORE TizenTube, on window/capture ---------- */
   try { tizen.tvinputdevice.registerKey('ColorF2Yellow'); } catch (e) {}
-  function isYellow(e) { return e.keyCode === 405 || e.which === 405 || e.key === 'ColorF2Yellow' || e.keyIdentifier === 'ColorF2Yellow'; }
+  function stop(e) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
   function onKey(e) {
-    if (!isYellow(e)) return;
-    e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-    if (e.type === 'keydown') toDash();
+    var k = e.keyCode || e.which;
+    var yellow = k === 405 || e.key === 'ColorF2Yellow' || e.keyIdentifier === 'ColorF2Yellow';
+    if (overlayOn()) {
+      stop(e); // YouTube must not react while the clock is shown
+      if (e.type === 'keydown' && (yellow || k === 13 || k === 10009 || k === 27)) hideClock();
+      return;
+    }
+    if (yellow) { stop(e); if (e.type === 'keydown') showClock(); }
   }
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('keyup', onKey, true);
 
-  // 1. original TizenTube
-  try {
-    var x = new XMLHttpRequest();
-    x.open('GET', 'https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js', false);
-    x.send();
-    if (x.status === 200) (0, eval)(x.responseText);
-    else console.error('[dash] TizenTube load failed: HTTP ' + x.status);
-  } catch (e) { console.error('[dash] TizenTube load failed', e); }
+  /* ---------- original TizenTube ---------- */
+  load('https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js');
 
-  // short hint so it is visible that the wrapper is active
-  function hint() {
+  /* ---------- hint ---------- */
+  (function hint() {
     if (!document.body) return setTimeout(hint, 500);
     var d = document.createElement('div');
     d.textContent = 'Жёлтая кнопка — часы';
-    d.style.cssText = 'position:fixed;right:3vw;bottom:4vh;z-index:99999;background:rgba(20,26,40,.9);color:#e0c341;' +
+    d.style.cssText = 'position:fixed;right:3vw;bottom:4vh;z-index:2147483001;background:rgba(20,26,40,.9);color:#e0c341;' +
       'font:2vw Arial,sans-serif;padding:1vw 2vw;border-radius:1vw;pointer-events:none';
     document.body.appendChild(d);
-    setTimeout(function () { d.parentNode && d.parentNode.removeChild(d); }, 6000);
-  }
-  hint();
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 6000);
+  })();
 
-  // 3. back to the clock after the TV was off / app was in background for a while
-  var AWAY_MS = 2 * 60 * 1000, hiddenAt = 0, lastTick = Date.now();
+  /* ---------- clock after the TV was off ---------- */
+  var hiddenAt = 0, lastTick = Date.now();
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) hiddenAt = Date.now();
-    else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS) toDash();
+    else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS) showClock();
   });
-  // fallback: timers are frozen while the TV sleeps - a big gap means it woke up
-  setInterval(function () {
+  setInterval(function () { // timers are frozen while the TV sleeps - a big gap means it woke up
     var now = Date.now();
-    if (now - lastTick > AWAY_MS) toDash();
+    if (now - lastTick > AWAY_MS) showClock();
     lastTick = now;
   }, 5000);
 })();
