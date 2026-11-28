@@ -254,7 +254,10 @@
       // plain NBU request returns the rate already set for the next business day - ask for today explicitly
       var t = new Date(), prev = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1);
       getJSON(NBU + '&date=' + ymd(t), function (err, list) {
-        if (err || !list || !list.length) return;
+        if (err || !list || !list.length) {
+          var m = 'Курс НБУ: ' + (err ? err.message : 'пустой ответ');
+          status(m); if (!st.rates) toast(m, 8000); return;
+        }
         var date = list[0].exchangedate;                                  // dd.mm.yyyy
         var now = pick(list);
         getJSON(NBU + '&date=' + ymd(prev), function (e2, list2) {
