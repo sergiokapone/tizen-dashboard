@@ -75,9 +75,18 @@
   /* ---------- Google settings (green key) ---------- */
   var setup = document.getElementById('setup'), input = document.getElementById('gas');
   function setupOpen() { return setup.style.display === 'block'; }
-  function openSetup() { input.value = dash.getGas(); setup.style.display = 'block'; input.focus(); }
-  function closeSetup() { dash.setGas(input.value); input.blur(); setup.style.display = 'none'; }
-  input.addEventListener('input', function () { dash.setGas(input.value); }); // saved on every change
+  // the Samsung on-screen keyboard does not always fire 'input' - save on any event and by polling
+  var poll = null;
+  function save() { var v = input.value.replace(/\s+/g, ''); if (v !== dash.getGas()) dash.setGas(v); }
+  function openSetup() {
+    input.value = dash.getGas(); setup.style.display = 'block'; input.focus();
+    poll = setInterval(save, 500);
+  }
+  function closeSetup() {
+    save(); clearInterval(poll); input.blur(); setup.style.display = 'none';
+    dash.toast(dash.getGas() ? 'Адрес Google сохранён' : 'Google выключен', 3000);
+  }
+  ['input', 'change', 'keyup', 'blur', 'paste'].forEach(function (ev) { input.addEventListener(ev, save); });
 
   /* ---------- keys ---------- */
   ['ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue'].forEach(function (n) {
