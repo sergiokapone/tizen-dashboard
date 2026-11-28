@@ -89,15 +89,15 @@
     '.dsh.pw .dsh-pw{display:block}',
     '.dsh.pw .dsh-fc{bottom:6vh}',
     '.dsh.pw .dsh-fc svg{width:3.6vw;height:3.6vw;margin:.3vw 0}',
-    '.dsh-pw .tx{position:absolute;left:0;top:.35vw;width:39%;overflow:hidden;text-overflow:ellipsis;font-size:1.35vw;color:#d5dced}',
+    '.dsh-pw .tx{position:absolute;left:0;top:.35vw;width:53%;overflow:hidden;text-overflow:ellipsis;font-size:1.3vw;color:#d5dced}',
     '.dsh-pw .tx b{font-weight:400;color:#9aa6bf;margin-right:.6vw}',
     '.dsh-pw .tx .on{color:#7fc77f}.dsh-pw .tx .off{color:#ff7a7a;font-weight:600}.dsh-pw .tx .may{color:#f0b450}',
     '.dsh-pw .tx i{font-style:normal;color:#6b7489;font-size:1.05vw;margin-left:.6vw}',
-    '.dsh-pw .bar{position:absolute;left:41%;right:0;top:.5vw;height:1.2vw;border-radius:.3vw;overflow:hidden;background:#2a3142}',
+    '.dsh-pw .bar{position:absolute;left:55%;right:0;top:.5vw;height:1.2vw;border-radius:.3vw;overflow:hidden;background:#2a3142}',
     '.dsh-pw .c{float:left;width:2.0833%;height:100%}',
     '.dsh-pw .c.h{box-shadow:inset 1px 0 0 rgba(4,6,12,.55)}',
     '.dsh-pw .c.on{background:#3d8a55}.dsh-pw .c.off{background:#c94848}.dsh-pw .c.may{background:#b8862f}.dsh-pw .c.u{background:#2a3142}',
-    '.dsh-pw .lbs{position:absolute;left:41%;right:0;top:1.95vw;height:1.2vw}',
+    '.dsh-pw .lbs{position:absolute;left:55%;right:0;top:1.95vw;height:1.2vw}',
     '.dsh-pw .lb{position:absolute;top:0;font-size:.95vw;color:#7a849b;transform:translateX(-50%)}',
     '.dsh-pw .lb.now{color:#e8ecf4;transform:none}',
     '.dsh-toast{position:absolute;left:50%;top:45%;transform:translateX(-50%);background:rgba(20,26,40,.95);',
@@ -200,48 +200,110 @@
   var PW_HALF = { yes: ['on', 'on'], no: ['off', 'off'], first: ['off', 'on'], second: ['on', 'off'],
     maybe: ['may', 'may'], mfirst: ['may', 'on'], msecond: ['on', 'may'] };
   function pwQueue() { return ls('dash.queue') || '5.1'; }
-  function pwDay(j, group, day) { // 48 half-hour states of the local day `day` (Date at 00:00), or null
-    var h = null, data = j.fact && j.fact.data, k;
+  function pwDay(j, group, day) { // {s: 48 half-hour states of the local day `day` (Date at 00:00), fact: bool} or null
+    var h = null, fact = false, data = j.fact && j.fact.data, k;
     if (data) for (k in data) if (data.hasOwnProperty(k)) {
       var d = new Date(+k * 1000);
-      if (d.getFullYear() === day.getFullYear() && d.getMonth() === day.getMonth() && d.getDate() === day.getDate() && data[k][group]) h = data[k][group];
+      if (d.getFullYear() === day.getFullYear() && d.getMonth() === day.getMonth() && d.getDate() === day.getDate() && data[k][group]) { h = data[k][group]; fact = true; }
     }
     if (!h) { var p = j.preset && j.preset.data && j.preset.data[group]; h = p && p[String(day.getDay() || 7)]; }
     if (!h) return null;
     var out = [];
     for (var i = 1; i <= 24; i++) { var v = PW_HALF[h[String(i)]] || ['u', 'u']; out.push(v[0], v[1]); }
-    return out;
+    return { s: out, fact: fact };
   }
   function pwSlots(j, group, now) { // the next 48 half-hours from the current one: [{s, t}]
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
     var a = pwDay(j, group, today), b = pwDay(j, group, tomorrow);
     if (!a) return null;
-    var all = a.concat(b || []), i0 = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0), out = [];
+    var all = a.s.concat(b ? b.s : []), i0 = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0), out = [];
     for (var i = i0; i < i0 + 48; i++) out.push({ s: all[i] || 'u', t: new Date(today.getTime() + i * 1800000) });
     return out;
   }
-  function pwSummary(sl) { // [cssClass, text]
-    function hhmm(t) { return t.getHours() + ':' + pad(t.getMinutes()); }
-    function runEnd(i, s) { while (i < sl.length && sl[i].s === s) i++; return i; }
-    function endTime(i) { return i < sl.length ? hhmm(sl[i].t) : hhmm(new Date(sl[sl.length - 1].t.getTime() + 1800000)); }
-    var cur = sl[0].s, i;
-    if (cur === 'off') return ['off', 'Света нет до ' + endTime(runEnd(0, 'off'))];
-    if (cur === 'may') return ['may', 'Возможно отключение до ' + endTime(runEnd(0, 'may'))];
-    if (cur === 'u') return ['', 'нет данных'];
-    for (i = 0; i < sl.length && sl[i].s !== 'u'; i++) if (sl[i].s === 'off')
-      return ['on', 'Свет есть · отключение ' + hhmm(sl[i].t) + '–' + endTime(runEnd(i, 'off'))];
-    for (i = 0; i < sl.length && sl[i].s !== 'u'; i++) if (sl[i].s === 'may')
-      return ['on', 'Свет есть · возможно отключение с ' + hhmm(sl[i].t)];
-    return ['on', 'Свет есть · отключений не ожидается'];
+  // planned (fact) outages of a day as [{a: start Date, b: end Date}]
+  function pwOutages(j, group, day) {
+    var d = pwDay(j, group, day), out = [], i = 0;
+    if (!d || !d.fact) return null;
+    while (i < 48) {
+      if (d.s[i] !== 'off') { i++; continue; }
+      var k = i; while (k < 48 && d.s[k] === 'off') k++;
+      out.push({ a: new Date(day.getTime() + i * 1800000), b: new Date(day.getTime() + k * 1800000) });
+      i = k;
+    }
+    return out;
+  }
+  function pwHm(t, day) { // 24:00 for the end of `day`
+    return (day && t.getDate() !== day.getDate() && t.getHours() === 0 && t.getMinutes() === 0) ? '24:00' : t.getHours() + ':' + pad(t.getMinutes());
+  }
+  function pwList(list, day) { return list.map(function (o) { return pwHm(o.a, day) + '–' + pwHm(o.b, day); }).join(', '); }
+  function pwHours(list) {
+    var m = 0; list.forEach(function (o) { m += (o.b - o.a) / 60000; });
+    return Math.floor(m / 60) + ' ч' + (m % 60 ? ' ' + (m % 60) + ' мин' : '');
+  }
+  function pwSummary(j, group, now) { // [cssClass, text] - only planned outages, like the DTEK Telegram bots
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    var t = pwOutages(j, group, today), m = pwOutages(j, group, tomorrow);
+    if (!t) return ['', 'на сегодня графика нет'];
+    var cur = null, rest = [];
+    t.forEach(function (o) { if (o.a <= now && now < o.b) cur = o; else if (o.a > now) rest.push(o); });
+    if (cur) {
+      var end = cur.b;
+      if (pwHm(end, today) === '24:00' && m && m.length && m[0].a.getTime() === end.getTime()) end = m[0].b; // over midnight
+      return ['off', 'Света нет до ' + pwHm(end, today) + (rest.length ? ' · далее ' + pwList(rest, today) : '')];
+    }
+    if (rest.length) return ['off', 'Сегодня без света: ' + pwList(t, today) + ' · ' + pwHours(t)];
+    if (m && m.length) return ['off', 'Завтра без света: ' + pwList(m, tomorrow) + ' · ' + pwHours(m)];
+    return ['on', 'Отключений по графику нет'];
+  }
+  function pwNext(j, group, now) { // the next planned outage that has not started yet, {a, b} or null
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), r = null;
+    [today, new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)].forEach(function (day) {
+      (pwOutages(j, group, day) || []).forEach(function (o) { if (!r && o.a > now) r = o; });
+    });
+    return r;
   }
 
+  /* warning PW_WARN_MIN minutes before a planned outage: orange bar on top (clock page and over YouTube) */
+  var PW_WARN_MIN = 15, PW = { data: null, bar: null };
+  function pwLoad(cb) {
+    getJSON(PW_URL + '?t=' + Math.floor(Date.now() / 300000), function (err, j, raw) {
+      if (!err && j && (j.fact || j.preset)) { PW.data = j; ls('dash.power', raw); }
+      if (cb) cb();
+    });
+  }
+  function pwCheck() {
+    if (!PW.data || !document.body) return;
+    var now = new Date(), o = pwNext(PW.data, 'GPV' + pwQueue(), now);
+    if (!o) return;
+    var min = Math.ceil((o.a - now) / 60000);
+    if (min > PW_WARN_MIN || ls('dash.pwWarned') === String(o.a.getTime())) return;
+    ls('dash.pwWarned', String(o.a.getTime()));
+    ensureCss();
+    if (!PW.bar) { PW.bar = document.createElement('div'); PW.bar.className = 'dsh-albar obl'; document.body.appendChild(PW.bar); }
+    var day = new Date(o.a.getFullYear(), o.a.getMonth(), o.a.getDate());
+    PW.bar.textContent = 'Через ' + min + ' мин отключение света · ' + pwHm(o.a, day) + '–' + pwHm(o.b, day);
+    PW.bar.style.display = 'block';
+    clearTimeout(PW.hide);
+    PW.hide = setTimeout(function () { PW.bar.style.display = 'none'; }, 2 * 60 * 1000);
+  }
+  function powerWatch() {
+    if (PW.on) return; PW.on = true;
+    try { var c = ls('dash.power'); if (c) PW.data = JSON.parse(c); } catch (e) {}
+    pwLoad(pwCheck);
+    setInterval(function () { pwLoad(); }, 10 * 60 * 1000);
+    setInterval(pwCheck, 30 * 1000);
+  }
+
+  function ensureCss() {
+    if (document.getElementById('dsh-css')) return;
+    var st = document.createElement('style'); st.id = 'dsh-css'; st.textContent = CSS;
+    (document.head || document.documentElement).appendChild(st);
+  }
   function mount(host, opts) {
     opts = opts || {};
-    if (!document.getElementById('dsh-css')) {
-      var st = document.createElement('style'); st.id = 'dsh-css'; st.textContent = CSS;
-      (document.head || document.documentElement).appendChild(st);
-    }
+    ensureCss();
     var root = document.createElement('div');
     root.className = 'dsh';
     root.innerHTML =
@@ -407,26 +469,21 @@
 
     /* ----- power outages ----- */
     function renderPower() {
-      var sl = st.power && pwSlots(st.power, 'GPV' + pwQueue(), new Date());
+      var now = new Date(), sl = PW.data && pwSlots(PW.data, 'GPV' + pwQueue(), now);
       st.pwOn = !!sl; setClass();
       if (!sl) return;
-      var sum = pwSummary(sl), h = '', lb = '<span class="lb now" style="left:0">сейчас</span>';
+      var sum = pwSummary(PW.data, 'GPV' + pwQueue(), now), h = '', lb = '<span class="lb now" style="left:0">сейчас</span>';
       sl.forEach(function (x, i) {
         var full = x.t.getMinutes() === 0;
         h += '<div class="c ' + x.s + (full ? ' h' : '') + '"></div>';
-        if (full && x.t.getHours() % 3 === 0 && i > 3 && i < 46) lb += '<span class="lb" style="left:' + (i / 48 * 100).toFixed(3) + '%">' + x.t.getHours() + '</span>';
+        if (full && x.t.getHours() % 3 === 0 && i > 5 && i < 46) lb += '<span class="lb" style="left:' + (i / 48 * 100).toFixed(3) + '%">' + x.t.getHours() + '</span>';
       });
-      var age = Date.now() - Date.parse(st.power.lastUpdated || '');
+      var age = Date.now() - Date.parse(PW.data.lastUpdated || '');
       q('.dsh-pw').innerHTML = '<div class="tx"><b>Очередь ' + esc(pwQueue()) + '</b><span class="' + sum[0] + '">' + esc(sum[1]) + '</span>' +
-        (age > 6 * 3600 * 1000 ? '<i>данные от ' + hm(Date.parse(st.power.lastUpdated)) + '</i>' : '') + '</div>' +
+        (age > 6 * 3600 * 1000 ? '<i>данные от ' + hm(Date.parse(PW.data.lastUpdated)) + '</i>' : '') + '</div>' +
         '<div class="bar">' + h + '</div><div class="lbs">' + lb + '</div>';
     }
-    function loadPower() {
-      getJSON(PW_URL + '?t=' + Math.floor(Date.now() / 300000), function (err, j, raw) {
-        if (!err && j && (j.fact || j.preset)) { st.power = j; ls('dash.power', raw); }
-        renderPower();
-      });
-    }
+    function loadPower() { pwLoad(renderPower); }
     function nextPhoto() {
       var ids = st.info && st.info.photos;
       if (!st.gas || !ids || !ids.length || !st.visible || st.tr) return;
@@ -488,7 +545,7 @@
 
     try { var w0 = ls('dash.weather'); if (w0) st.weather = JSON.parse(w0); } catch (e) {}
     try { var r0 = ls('dash.rates'); if (r0) st.rates = JSON.parse(r0); } catch (e) {}
-    try { var p0 = ls('dash.power'); if (p0) st.power = JSON.parse(p0); } catch (e) {}
+    powerWatch();
     try { var i0 = ls('dash.info'); if (i0 && st.gas) st.info = JSON.parse(i0); } catch (e) {}
     root.style.display = 'none';
 
@@ -507,5 +564,5 @@
     };
   }
 
-  window.Dash = { mount: mount, alertBar: alertBar, onAlerts: onAlerts };
+  window.Dash = { mount: mount, alertBar: alertBar, onAlerts: onAlerts, powerWatch: powerWatch };
 })();

@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__dashWrapper) return;
-  var VER = '1.3.0';
+  var VER = '1.3.2';
   if (!/(^|\.)youtube\.com$/.test(location.hostname) || window.top !== window) return;
   window.__dashWrapper = true;
 
@@ -106,6 +106,7 @@
   (function alerts() {
     if (!document.body) return setTimeout(alerts, 1000);
     if (loadDash() && Dash.alertBar) Dash.alertBar();
+    if (window.Dash && Dash.powerWatch) Dash.powerWatch(); // warning 15 min before a planned power outage
   })();
 
   /* ---------- hint ---------- */
