@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__dashWrapper) return;
-  var VER = '1.2.8';
+  var VER = '1.3.0';
   if (!/(^|\.)youtube\.com$/.test(location.hostname) || window.top !== window) return;
   window.__dashWrapper = true;
 
@@ -117,6 +117,36 @@
       'font:2vw Arial,sans-serif;padding:1vw 2vw;border-radius:1vw;pointer-events:none';
     document.body.appendChild(d);
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 6000);
+  })();
+
+  /* ---------- stuck video watchdog ----------
+     On this TV (Tizen 5) a video sometimes "plays" but stays on the first frame: not paused, data loaded,
+     currentTime stuck near 0. A page reload usually helps; do it once, at most every 10 min. */
+  (function watchdog() {
+    var since = 0, src = '';
+    function toast(t) {
+      var d = document.createElement('div');
+      d.textContent = t;
+      d.style.cssText = 'position:fixed;left:50%;top:6vh;transform:translateX(-50%);z-index:2147483001;' +
+        'background:rgba(20,26,40,.92);color:#e8ecf4;font:2vw Arial,sans-serif;padding:1vw 2vw;border-radius:1vw;pointer-events:none';
+      document.body.appendChild(d);
+    }
+    setInterval(function () {
+      var v = video();
+      if (!v || overlayOn() || v.paused || v.ended || v.readyState < 3 || v.currentTime > 0.5) { since = 0; return; }
+      var s = v.currentSrc || v.src || '';
+      if (s !== src) { src = s; since = 0; }
+      if (!since) { since = Date.now(); return; }
+      if (Date.now() - since < 12000) return;
+      since = 0;
+      var last = 0;
+      try { last = +sessionStorage.getItem('dash.stuckReload') || 0; } catch (e) {}
+      if (Date.now() - last < 10 * 60 * 1000) return;
+      try { sessionStorage.setItem('dash.stuckReload', String(Date.now())); } catch (e) {}
+      console.warn('[dash] video stuck at ' + v.currentTime + ', reloading');
+      toast('Видео не пошло — перезапускаю YouTube…');
+      setTimeout(function () { location.reload(); }, 1500);
+    }, 2000);
   })();
 
   /* ---------- clock after the TV was off ---------- */
