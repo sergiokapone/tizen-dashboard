@@ -1,0 +1,11 @@
+{
+  "name": "tizen-dashboard",
+  "appName": "Часы и погода",
+  "version": "1.0.0",
+  "description": "Стартовый экран для TizenBrew: часы, календарь и погода (Киев). OK / красная кнопка - TizenTube.",
+  "packageType": "app",
+  "appPath": "app/index.html",
+  "keys": ["ColorF0Red", "ColorF1Green"],
+  "author": "sergiokapone",
+  "license": "MIT"
+}
