@@ -221,7 +221,9 @@
       // inject our wrapper (app/yt.js) instead: it loads TizenTube's script and adds "back to the clock"
       var wrap = {};
       for (var k in mod) if (mod.hasOwnProperty(k)) wrap[k] = mod[k];
-      wrap.fullName = 'gh/sergiokapone/tizen-dashboard';
+      // own name: TizenBrew caches injected scripts by fullName, and the plain name is already
+      // cached with a 404 text from when the dashboard itself was launched
+      wrap.fullName = 'gh/sergiokapone/tizen-dashboard@main';
       wrap.name = 'sergiokapone/tizen-dashboard';
       wrap.mainFile = 'app/yt.js';
       wrap.serviceFile = undefined;

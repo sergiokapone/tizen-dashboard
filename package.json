@@ -1,7 +1,7 @@
 {
   "name": "tizen-dashboard",
   "appName": "Часы и погода",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Стартовый экран для TizenBrew: часы, календарь и погода (Киев). OK / красная кнопка - TizenTube.",
   "packageType": "app",
   "appPath": "app/index.html",

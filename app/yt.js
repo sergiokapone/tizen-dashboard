@@ -21,6 +21,18 @@
 
   function toDash() { location.href = DASH; }
 
+  // short hint so it is visible that the wrapper is active
+  function hint() {
+    if (!document.body) return setTimeout(hint, 500);
+    var d = document.createElement('div');
+    d.textContent = 'Жёлтая кнопка — часы';
+    d.style.cssText = 'position:fixed;right:3vw;bottom:4vh;z-index:99999;background:rgba(20,26,40,.9);color:#e0c341;' +
+      'font:2vw Arial,sans-serif;padding:1vw 2vw;border-radius:1vw;pointer-events:none';
+    document.body.appendChild(d);
+    setTimeout(function () { d.parentNode && d.parentNode.removeChild(d); }, 6000);
+  }
+  hint();
+
   // 2. yellow key
   try { tizen.tvinputdevice.registerKey('ColorF2Yellow'); } catch (e) {}
   document.addEventListener('keydown', function (e) {
