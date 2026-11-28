@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Часы</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; }
+  #setup { position: fixed; left: 15vw; right: 15vw; top: 25vh; z-index: 2147483600; display: none;
+    background: rgba(14,19,32,.97); border: 1px solid rgba(255,255,255,.12); border-radius: 1.2vw; padding: 2vw 2.5vw;
+    color: #e8ecf4; font: 1.5vw Arial, sans-serif; }
+  #setup h2 { margin: 0 0 1vw 0; font-weight: 400; font-size: 2vw; }
+  #setup input { width: 100%; box-sizing: border-box; font: 1.3vw monospace; padding: .8vw; border-radius: .6vw;
+    border: 1px solid #3e475c; background: #0a0e18; color: #e8ecf4; }
+  #setup p { color: #8995ad; font-size: 1.2vw; margin: 1vw 0 0 0; }
+</style>
+</head>
+<body>
+<div id="setup">
+  <h2>Google: фото и календарь</h2>
+  <input id="gas" type="text" placeholder="https://script.google.com/macros/s/.../exec">
+  <p>Адрес веб-приложения Apps Script. Сохраняется только на этом телевизоре. Пустое поле — выключить.<br>
+     «Назад» или зелёная кнопка — закрыть.</p>
+</div>
+<script>
+/* Standalone "Часы" app (no TizenBrew): the same screen as the TizenBrew module.
+   dash.js straight from GitHub (5 min cache) so fixes arrive without reinstalling; the copy inside the package as fallback. */
+(function () {
+  function get(url) {
+    try { var x = new XMLHttpRequest(); x.open('GET', url, false); x.send(); if ((x.status === 200 || x.status === 0) && x.responseText.length > 1000) return x.responseText; } catch (e) {}
+    return null;
+  }
+  var code = get('https://raw.githubusercontent.com/sergiokapone/tizen-dashboard/main/app/dash.js?t=' + Math.floor(Date.now() / 300000)) || get('dash.js');
+  if (code) (0, eval)(code);
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var K = '<span class="k" style="background:', E = '"></span>';
+  var dash = Dash.mount(document.body, {
+    hint: K + '#4caf50' + E + ' &mdash; настройка Google &nbsp;&middot;&nbsp; <b>Назад</b> &mdash; выход'
+  });
+  dash.show();
+
+  /* ---------- Google settings (green key) ---------- */
+  var setup = document.getElementById('setup'), input = document.getElementById('gas');
+  function setupOpen() { return setup.style.display === 'block'; }
+  var poll = null; // the Samsung on-screen keyboard does not always fire 'input' - save on any event and by polling
+  function save() { var v = input.value.replace(/\s+/g, ''); if (v !== dash.getGas()) dash.setGas(v); }
+  function openSetup() { input.value = dash.getGas(); setup.style.display = 'block'; input.focus(); poll = setInterval(save, 500); }
+  function closeSetup() {
+    save(); clearInterval(poll); input.blur(); setup.style.display = 'none';
+    dash.toast(dash.getGas() ? 'Адрес Google сохранён' : 'Google выключен', 3000);
+  }
+  ['input', 'change', 'keyup', 'blur', 'paste'].forEach(function (ev) { input.addEventListener(ev, save); });
+
+  /* ---------- keys ---------- */
+  try { tizen.tvinputdevice.registerKey('ColorF1Green'); } catch (e) {}
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode;
+    if (setupOpen()) {
+      if (k === 10009 || k === 404 || k === 27) { e.preventDefault(); closeSetup(); }
+      return;
+    }
+    if (k === 404) { e.preventDefault(); openSetup(); }
+    else if (k === 10009) { e.preventDefault(); try { tizen.application.getCurrentApplication().exit(); } catch (x) {} }
+  });
+
+  try { tizen.power.request('SCREEN', 'SCREEN_NORMAL'); } catch (e) {}
+})();
+</script>
+</body>
+</html>
