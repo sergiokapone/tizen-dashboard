@@ -85,6 +85,21 @@
     ' background:#c62828;box-shadow:0 .3vw 1.5vw rgba(0,0,0,.5);animation:dshpulse 2s ease-in-out infinite}',
     '.dsh-albar.obl{background:#d9822b}',
     '@keyframes dshpulse{0%,100%{opacity:1}50%{opacity:.75}}',
+    '.dsh-pw{position:absolute;left:0;right:0;bottom:0;height:3.3vw;white-space:nowrap;display:none}',
+    '.dsh.pw .dsh-pw{display:block}',
+    '.dsh.pw .dsh-fc{bottom:6vh}',
+    '.dsh.pw .dsh-fc svg{width:3.6vw;height:3.6vw;margin:.3vw 0}',
+    '.dsh-pw .tx{position:absolute;left:0;top:.35vw;width:39%;overflow:hidden;text-overflow:ellipsis;font-size:1.35vw;color:#d5dced}',
+    '.dsh-pw .tx b{font-weight:400;color:#9aa6bf;margin-right:.6vw}',
+    '.dsh-pw .tx .on{color:#7fc77f}.dsh-pw .tx .off{color:#ff7a7a;font-weight:600}.dsh-pw .tx .may{color:#f0b450}',
+    '.dsh-pw .tx i{font-style:normal;color:#6b7489;font-size:1.05vw;margin-left:.6vw}',
+    '.dsh-pw .bar{position:absolute;left:41%;right:0;top:.5vw;height:1.2vw;border-radius:.3vw;overflow:hidden;background:#2a3142}',
+    '.dsh-pw .c{float:left;width:2.0833%;height:100%}',
+    '.dsh-pw .c.h{box-shadow:inset 1px 0 0 rgba(4,6,12,.55)}',
+    '.dsh-pw .c.on{background:#3d8a55}.dsh-pw .c.off{background:#c94848}.dsh-pw .c.may{background:#b8862f}.dsh-pw .c.u{background:#2a3142}',
+    '.dsh-pw .lbs{position:absolute;left:41%;right:0;top:1.95vw;height:1.2vw}',
+    '.dsh-pw .lb{position:absolute;top:0;font-size:.95vw;color:#7a849b;transform:translateX(-50%)}',
+    '.dsh-pw .lb.now{color:#e8ecf4;transform:none}',
     '.dsh-toast{position:absolute;left:50%;top:45%;transform:translateX(-50%);background:rgba(20,26,40,.95);',
     ' padding:1.2vw 2.4vw;border-radius:1vw;font-size:1.8vw;display:none;max-width:70vw;text-align:center}'
   ].join('');
@@ -178,6 +193,49 @@
   // Kept as a no-op: older yt.js wrappers call it; the user does not want alerts on top of YouTube.
   function alertBar() { return null; }
 
+  /* ----- power outage schedule (DTEK Kyiv region), public JSON mirror of dtek-krem.com.ua -----
+     fact.data[<local midnight, unix s>][GPVx.y][hour 1..24] = yes | no | first | second | maybe | mfirst | msecond
+     (first/second = no power in the first/second half of the hour); preset = DTEK weekly "possible" schedule. */
+  var PW_URL = 'https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/kyiv-region.json';
+  var PW_HALF = { yes: ['on', 'on'], no: ['off', 'off'], first: ['off', 'on'], second: ['on', 'off'],
+    maybe: ['may', 'may'], mfirst: ['may', 'on'], msecond: ['on', 'may'] };
+  function pwQueue() { return ls('dash.queue') || '5.1'; }
+  function pwDay(j, group, day) { // 48 half-hour states of the local day `day` (Date at 00:00), or null
+    var h = null, data = j.fact && j.fact.data, k;
+    if (data) for (k in data) if (data.hasOwnProperty(k)) {
+      var d = new Date(+k * 1000);
+      if (d.getFullYear() === day.getFullYear() && d.getMonth() === day.getMonth() && d.getDate() === day.getDate() && data[k][group]) h = data[k][group];
+    }
+    if (!h) { var p = j.preset && j.preset.data && j.preset.data[group]; h = p && p[String(day.getDay() || 7)]; }
+    if (!h) return null;
+    var out = [];
+    for (var i = 1; i <= 24; i++) { var v = PW_HALF[h[String(i)]] || ['u', 'u']; out.push(v[0], v[1]); }
+    return out;
+  }
+  function pwSlots(j, group, now) { // the next 48 half-hours from the current one: [{s, t}]
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    var a = pwDay(j, group, today), b = pwDay(j, group, tomorrow);
+    if (!a) return null;
+    var all = a.concat(b || []), i0 = now.getHours() * 2 + (now.getMinutes() >= 30 ? 1 : 0), out = [];
+    for (var i = i0; i < i0 + 48; i++) out.push({ s: all[i] || 'u', t: new Date(today.getTime() + i * 1800000) });
+    return out;
+  }
+  function pwSummary(sl) { // [cssClass, text]
+    function hhmm(t) { return t.getHours() + ':' + pad(t.getMinutes()); }
+    function runEnd(i, s) { while (i < sl.length && sl[i].s === s) i++; return i; }
+    function endTime(i) { return i < sl.length ? hhmm(sl[i].t) : hhmm(new Date(sl[sl.length - 1].t.getTime() + 1800000)); }
+    var cur = sl[0].s, i;
+    if (cur === 'off') return ['off', 'Света нет до ' + endTime(runEnd(0, 'off'))];
+    if (cur === 'may') return ['may', 'Возможно отключение до ' + endTime(runEnd(0, 'may'))];
+    if (cur === 'u') return ['', 'нет данных'];
+    for (i = 0; i < sl.length && sl[i].s !== 'u'; i++) if (sl[i].s === 'off')
+      return ['on', 'Свет есть · отключение ' + hhmm(sl[i].t) + '–' + endTime(runEnd(i, 'off'))];
+    for (i = 0; i < sl.length && sl[i].s !== 'u'; i++) if (sl[i].s === 'may')
+      return ['on', 'Свет есть · возможно отключение с ' + hhmm(sl[i].t)];
+    return ['on', 'Свет есть · отключений не ожидается'];
+  }
+
   function mount(host, opts) {
     opts = opts || {};
     if (!document.getElementById('dsh-css')) {
@@ -192,7 +250,7 @@
       '<div class="dsh-now"></div><div class="dsh-meta"></div><div class="dsh-fxrow"><span class="dsh-fx"></span><span class="dsh-al"></span></div></div>' +
       '<div class="dsh-right"><div class="dsh-box"><div class="dsh-cal"></div>' +
       '<div class="dsh-ev"><h3>Ближайшие события</h3><div class="list"></div></div></div></div>' +
-      '<div class="dsh-fc"></div><div class="dsh-status"></div><div class="dsh-hint">' + (opts.hint || '') + '</div></div>' +
+      '<div class="dsh-fc"></div><div class="dsh-pw"></div><div class="dsh-status"></div><div class="dsh-hint">' + (opts.hint || '') + '</div></div>' +
       '<div class="dsh-toast"></div>';
     host.appendChild(root);
     function q(c) { return root.querySelector(c); }
@@ -345,7 +403,30 @@
       }, 60000);
     }
     // 'tr' = see-through mode over a playing video: dimmed, no photo background
-    function setClass() { root.className = 'dsh' + (st.tr ? ' tr' : (st.hasPhoto ? ' photo' : '')); }
+    function setClass() { root.className = 'dsh' + (st.tr ? ' tr' : (st.hasPhoto ? ' photo' : '')) + (st.pwOn ? ' pw' : ''); }
+
+    /* ----- power outages ----- */
+    function renderPower() {
+      var sl = st.power && pwSlots(st.power, 'GPV' + pwQueue(), new Date());
+      st.pwOn = !!sl; setClass();
+      if (!sl) return;
+      var sum = pwSummary(sl), h = '', lb = '<span class="lb now" style="left:0">сейчас</span>';
+      sl.forEach(function (x, i) {
+        var full = x.t.getMinutes() === 0;
+        h += '<div class="c ' + x.s + (full ? ' h' : '') + '"></div>';
+        if (full && x.t.getHours() % 3 === 0 && i > 3 && i < 46) lb += '<span class="lb" style="left:' + (i / 48 * 100).toFixed(3) + '%">' + x.t.getHours() + '</span>';
+      });
+      var age = Date.now() - Date.parse(st.power.lastUpdated || '');
+      q('.dsh-pw').innerHTML = '<div class="tx"><b>Очередь ' + esc(pwQueue()) + '</b><span class="' + sum[0] + '">' + esc(sum[1]) + '</span>' +
+        (age > 6 * 3600 * 1000 ? '<i>данные от ' + hm(Date.parse(st.power.lastUpdated)) + '</i>' : '') + '</div>' +
+        '<div class="bar">' + h + '</div><div class="lbs">' + lb + '</div>';
+    }
+    function loadPower() {
+      getJSON(PW_URL + '?t=' + Math.floor(Date.now() / 300000), function (err, j, raw) {
+        if (!err && j && (j.fact || j.preset)) { st.power = j; ls('dash.power', raw); }
+        renderPower();
+      });
+    }
     function nextPhoto() {
       var ids = st.info && st.info.photos;
       if (!st.gas || !ids || !ids.length || !st.visible || st.tr) return;
@@ -379,6 +460,9 @@
       every(nextPhoto, PHOTO_MS);
       every(loadRates, 60 * 60 * 1000);
       renderRates(); loadRates();
+      every(loadPower, 10 * 60 * 1000);
+      every(renderPower, 60 * 1000);
+      renderPower(); loadPower();
       if (!st.alertsOn) {
         st.alertsOn = true;
         onAlerts(function (a) { // only the status in the rates line, no banner
@@ -404,6 +488,7 @@
 
     try { var w0 = ls('dash.weather'); if (w0) st.weather = JSON.parse(w0); } catch (e) {}
     try { var r0 = ls('dash.rates'); if (r0) st.rates = JSON.parse(r0); } catch (e) {}
+    try { var p0 = ls('dash.power'); if (p0) st.power = JSON.parse(p0); } catch (e) {}
     try { var i0 = ls('dash.info'); if (i0 && st.gas) st.info = JSON.parse(i0); } catch (e) {}
     root.style.display = 'none';
 
