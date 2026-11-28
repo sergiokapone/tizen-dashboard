@@ -15,7 +15,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   var out;
   try {
-    out = p.a === 'photo' ? photo_(p.id) : { events: events_(), photos: photos_() };
+    out = p.a === 'photo' ? photo_(p.id) : p.a === 'alerts' ? alerts_() : { events: events_(), photos: photos_() };
   } catch (err) {
     out = { error: String(err) };
   }
@@ -67,6 +67,18 @@ function photo_(id) {
   }
   if (!blob) blob = file.getBlob(); // no thumbnail yet: original file
   return { mime: blob.getContentType() || 'image/jpeg', data: Utilities.base64Encode(blob.getBytes()) };
+}
+
+/** Air raid alerts for Kyiv city and Kyiv oblast (public source without key; cached 20 s). */
+function alerts_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('alerts');
+  if (hit) return JSON.parse(hit);
+  var r = UrlFetchApp.fetch('https://ubilling.net.ua/aerialalerts/', { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return { error: 'alerts HTTP ' + r.getResponseCode() };
+  var d = JSON.parse(r.getContentText()), s = d.states || {};
+  var out = { city: s['м. Київ'] || null, oblast: s['Київська область'] || null, at: d.cachedat || '' };
+  cache.put('alerts', JSON.stringify(out), 20);
+  return out;
 }
 
 function events_() {
