@@ -57,7 +57,7 @@
   <div class="right"><div class="cal" id="cal"></div></div>
   <div class="fc" id="fc"></div>
   <div id="status"></div>
-  <div class="hint"><b>OK</b> или <span class="red"></span> &mdash; YouTube &nbsp;&middot;&nbsp; <b>Назад</b> &mdash; меню TizenBrew</div>
+  <div class="hint"><b>OK</b> или <span class="red"></span> &mdash; YouTube (обратно &mdash; <span class="red" style="background:#e0c341"></span>) &nbsp;&middot;&nbsp; <b>Назад</b> &mdash; меню TizenBrew</div>
 </div>
 <div id="toast"></div>
 <script>
@@ -216,7 +216,16 @@
       if (!mod) { for (i = 0; i < msg.payload.length; i++) if (/tizentube/i.test(msg.payload[i].fullName)) mod = msg.payload[i]; }
       if (!mod) { clearTimeout(timer); launching = false; toast('Модуль TizenTube не найден в TizenBrew'); return; }
       try { for (i = 0; i < mod.keys.length; i++) tizen.tvinputdevice.registerKey(mod.keys[i]); } catch (e) {}
-      ws.send(JSON.stringify({ type: 5, payload: mod })); // LaunchModule
+      // TizenTube's own background service, as TizenBrew would start it
+      if (mod.serviceFile) ws.send(JSON.stringify({ type: 6, payload: mod })); // StartService
+      // inject our wrapper (app/yt.js) instead: it loads TizenTube's script and adds "back to the clock"
+      var wrap = {};
+      for (var k in mod) if (mod.hasOwnProperty(k)) wrap[k] = mod[k];
+      wrap.fullName = 'gh/sergiokapone/tizen-dashboard';
+      wrap.name = 'sergiokapone/tizen-dashboard';
+      wrap.mainFile = 'app/yt.js';
+      wrap.serviceFile = undefined;
+      ws.send(JSON.stringify({ type: 5, payload: wrap })); // LaunchModule
       clearTimeout(timer);
       setTimeout(function () { location.href = mod.appPath; }, 300);
     };
