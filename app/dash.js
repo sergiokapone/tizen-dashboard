@@ -78,7 +78,8 @@
     '.dsh-hint .k{display:inline-block;width:.9vw;height:.9vw;border-radius:.2vw;vertical-align:-.1vw}',
     '.dsh-status{position:absolute;left:0;bottom:-2vh;font-size:1.05vw;color:#5b6479}',
     '.dsh-al{color:#7fc77f}',
-    '.dsh-al.on{display:none}',
+    '.dsh-al.city{color:#ff5a5a;font-weight:600}',
+    '.dsh-al.obl{color:#f0a04b;font-weight:600}',
     '.dsh-albar{position:fixed;left:0;right:0;top:0;z-index:2147483500;display:none;text-align:center;color:#fff;',
     ' font:600 2.2vw/1 "SamsungOneUI",Roboto,Arial,sans-serif;padding:1.1vw 0;letter-spacing:.05em;',
     ' background:#c62828;box-shadow:0 .3vw 1.5vw rgba(0,0,0,.5);animation:dshpulse 2s ease-in-out infinite}',
@@ -171,24 +172,11 @@
     if (!AL.timer) { AL.timer = setInterval(alertPoll, 30000); alertPoll(); }
   }
   function alertText(a) {
-    return (a.state === 'city' ? 'ВОЗДУШНАЯ ТРЕВОГА · Киев' : 'Воздушная тревога в Киевской области') +
-      (a.since ? ' · с ' + hm(a.since) : '');
+    return (a.state === 'city' ? 'Тревога в Киеве' : 'Тревога в Киевской области') +
+      (a.since ? ' с ' + hm(a.since) : '');
   }
-  /** Red bar at the top of any page (used on top of YouTube). */
-  function alertBar() {
-    if (!document.getElementById('dsh-css')) {
-      var st0 = document.createElement('style'); st0.id = 'dsh-css'; st0.textContent = CSS;
-      (document.head || document.documentElement).appendChild(st0);
-    }
-    var bar = document.createElement('div'); bar.className = 'dsh-albar';
-    document.body.appendChild(bar);
-    onAlerts(function (a) {
-      bar.style.display = a.state === 'none' ? 'none' : 'block';
-      bar.className = 'dsh-albar' + (a.state === 'oblast' ? ' obl' : '');
-      bar.textContent = alertText(a);
-    });
-    return bar;
-  }
+  // Kept as a no-op: older yt.js wrappers call it; the user does not want alerts on top of YouTube.
+  function alertBar() { return null; }
 
   function mount(host, opts) {
     opts = opts || {};
@@ -393,14 +381,11 @@
       renderRates(); loadRates();
       if (!st.alertsOn) {
         st.alertsOn = true;
-        var bar = document.createElement('div'); bar.className = 'dsh-albar'; root.appendChild(bar);
-        onAlerts(function (a) {
-          var on = a.state !== 'none';
-          bar.style.display = on ? 'block' : 'none';
-          bar.className = 'dsh-albar' + (a.state === 'oblast' ? ' obl' : '');
-          bar.textContent = alertText(a);
-          q('.dsh-al').className = 'dsh-al' + (on ? ' on' : '');
-          q('.dsh-al').textContent = 'Тревоги нет' + (a.end && Date.now() - a.end < 12 * 3600 * 1000 ? ' · отбой в ' + hm(a.end) : '');
+        onAlerts(function (a) { // only the status in the rates line, no banner
+          var el = q('.dsh-al');
+          el.className = 'dsh-al' + (a.state === 'city' ? ' city' : a.state === 'oblast' ? ' obl' : '');
+          el.textContent = a.state !== 'none' ? alertText(a) :
+            'Тревоги нет' + (a.end && Date.now() - a.end < 12 * 3600 * 1000 ? ' · отбой в ' + hm(a.end) : '');
         });
       }
       every(function () { // folder was empty: look for new photos more often
