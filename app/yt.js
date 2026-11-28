@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__dashWrapper) return;
-  var VER = '1.2.6';
+  var VER = '1.2.7';
   if (!/(^|\.)youtube\.com$/.test(location.hostname) || window.top !== window) return;
   window.__dashWrapper = true;
 
@@ -40,9 +40,12 @@
   var dash = null, wasPlaying = false;
   function video() { return document.querySelector('video'); }
   function overlayOn() { return dash && dash.isVisible(); }
+  function loadDash() {
+    return !!window.Dash || load('https://raw.githubusercontent.com/sergiokapone/tizen-dashboard/main/app/dash.js?t=' +
+        Math.floor(Date.now() / 300000)) || load(CDN + 'dash.js');
+  }
   function showClock() {
-    if (!window.Dash && !load('https://raw.githubusercontent.com/sergiokapone/tizen-dashboard/main/app/dash.js?t=' +
-        Math.floor(Date.now() / 300000)) && !load(CDN + 'dash.js')) return;
+    if (!loadDash()) return;
     if (!document.body) return;
     if (!dash) {
       var K = '<span class="k" style="background:', E = '"></span>';
@@ -80,6 +83,12 @@
 
   /* ---------- original TizenTube ---------- */
   load('https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js');
+
+  /* ---------- air raid alert bar on top of YouTube ---------- */
+  (function alerts() {
+    if (!document.body) return setTimeout(alerts, 1000);
+    if (loadDash() && Dash.alertBar) Dash.alertBar();
+  })();
 
   /* ---------- hint ---------- */
   (function hint() {

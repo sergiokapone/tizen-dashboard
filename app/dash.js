@@ -39,7 +39,8 @@
     '.dsh-now .d{position:absolute;left:10.5vw;top:6.6vw;font-size:1.6vw;color:#d5dced;white-space:nowrap}',
     '.dsh-meta{font-size:1.4vw;color:#9aa6bf;margin-top:2vh}',
     '.dsh-meta span{margin-right:2.2vw;white-space:nowrap}',
-    '.dsh-fx{font-size:1.4vw;color:#d5dced;margin-top:1.2vh;white-space:nowrap}',
+    '.dsh-fxrow{font-size:1.4vw;margin-top:1.2vh;white-space:nowrap}',
+    '.dsh-fx{color:#d5dced}',
     '.dsh-fx span{margin-right:2.2vw}',
     '.dsh-fx b{font-weight:400;color:#9aa6bf;margin-right:.5vw}',
     '.dsh-fx i{font-style:normal;font-size:1.15vw;margin-left:.5vw}',
@@ -72,6 +73,13 @@
     '.dsh-hint b{color:#9aa6bf;font-weight:400}',
     '.dsh-hint .k{display:inline-block;width:.9vw;height:.9vw;border-radius:.2vw;vertical-align:-.1vw}',
     '.dsh-status{position:absolute;left:0;bottom:-2vh;font-size:1.05vw;color:#5b6479}',
+    '.dsh-al{color:#7fc77f}',
+    '.dsh-al.on{display:none}',
+    '.dsh-albar{position:fixed;left:0;right:0;top:0;z-index:2147483500;display:none;text-align:center;color:#fff;',
+    ' font:600 2.2vw/1 "SamsungOneUI",Roboto,Arial,sans-serif;padding:1.1vw 0;letter-spacing:.05em;',
+    ' background:#c62828;box-shadow:0 .3vw 1.5vw rgba(0,0,0,.5);animation:dshpulse 2s ease-in-out infinite}',
+    '.dsh-albar.obl{background:#d9822b}',
+    '@keyframes dshpulse{0%,100%{opacity:1}50%{opacity:.75}}',
     '.dsh-toast{position:absolute;left:50%;top:45%;transform:translateX(-50%);background:rgba(20,26,40,.95);',
     ' padding:1.2vw 2.4vw;border-radius:1vw;font-size:1.8vw;display:none;max-width:70vw;text-align:center}'
   ].join('');
@@ -135,6 +143,49 @@
     x.send();
   }
 
+  /* ----- air raid alerts (Kyiv), via the Apps Script ?a=alerts proxy ----- */
+  // One poller per page; listeners get {state:'city'|'oblast'|'none', since, end}.
+  var AL = { timer: null, listeners: [], last: null };
+  function hm(t) { var d = new Date(t); return d.getHours() + ':' + pad(d.getMinutes()); }
+  function alertPoll() {
+    var gas = ls('dash.gas');
+    if (!gas) return;
+    getJSON(gas + (gas.indexOf('?') < 0 ? '?' : '&') + 'a=alerts', function (err, j) {
+      if (err || !j || j.error) return;
+      var state = j.city && j.city.alertnow ? 'city' : (j.oblast && j.oblast.alertnow ? 'oblast' : 'none');
+      var prev = ls('dash.alert.state') || 'none', now = Date.now();
+      if (state !== 'none' && prev === 'none') ls('dash.alert.since', String(now));
+      if (state === 'none' && prev !== 'none') ls('dash.alert.end', String(now));
+      ls('dash.alert.state', state);
+      AL.last = { state: state, since: +(ls('dash.alert.since') || 0), end: +(ls('dash.alert.end') || 0) };
+      AL.listeners.forEach(function (fn) { try { fn(AL.last); } catch (e) {} });
+    }, 30000);
+  }
+  function onAlerts(fn) {
+    AL.listeners.push(fn);
+    if (AL.last) fn(AL.last);
+    if (!AL.timer) { AL.timer = setInterval(alertPoll, 30000); alertPoll(); }
+  }
+  function alertText(a) {
+    return (a.state === 'city' ? 'ВОЗДУШНАЯ ТРЕВОГА · Киев' : 'Воздушная тревога в Киевской области') +
+      (a.since ? ' · с ' + hm(a.since) : '');
+  }
+  /** Red bar at the top of any page (used on top of YouTube). */
+  function alertBar() {
+    if (!document.getElementById('dsh-css')) {
+      var st0 = document.createElement('style'); st0.id = 'dsh-css'; st0.textContent = CSS;
+      (document.head || document.documentElement).appendChild(st0);
+    }
+    var bar = document.createElement('div'); bar.className = 'dsh-albar';
+    document.body.appendChild(bar);
+    onAlerts(function (a) {
+      bar.style.display = a.state === 'none' ? 'none' : 'block';
+      bar.className = 'dsh-albar' + (a.state === 'oblast' ? ' obl' : '');
+      bar.textContent = alertText(a);
+    });
+    return bar;
+  }
+
   function mount(host, opts) {
     opts = opts || {};
     if (!document.getElementById('dsh-css')) {
@@ -146,7 +197,7 @@
     root.innerHTML =
       '<div class="dsh-bg"></div><div class="dsh-bg"></div><div class="dsh-shade"></div>' +
       '<div class="dsh-root"><div class="dsh-left"><div class="dsh-time">--:--</div><div class="dsh-date"></div>' +
-      '<div class="dsh-now"></div><div class="dsh-meta"></div><div class="dsh-fx"></div></div>' +
+      '<div class="dsh-now"></div><div class="dsh-meta"></div><div class="dsh-fxrow"><span class="dsh-fx"></span><span class="dsh-al"></span></div></div>' +
       '<div class="dsh-right"><div class="dsh-box"><div class="dsh-cal"></div>' +
       '<div class="dsh-ev"><h3>Ближайшие события</h3><div class="list"></div></div></div></div>' +
       '<div class="dsh-fc"></div><div class="dsh-status"></div><div class="dsh-hint">' + (opts.hint || '') + '</div></div>' +
@@ -334,6 +385,18 @@
       every(nextPhoto, PHOTO_MS);
       every(loadRates, 60 * 60 * 1000);
       renderRates(); loadRates();
+      if (!st.alertsOn) {
+        st.alertsOn = true;
+        var bar = document.createElement('div'); bar.className = 'dsh-albar'; root.appendChild(bar);
+        onAlerts(function (a) {
+          var on = a.state !== 'none';
+          bar.style.display = on ? 'block' : 'none';
+          bar.className = 'dsh-albar' + (a.state === 'oblast' ? ' obl' : '');
+          bar.textContent = alertText(a);
+          q('.dsh-al').className = 'dsh-al' + (on ? ' on' : '');
+          q('.dsh-al').textContent = 'Тревоги нет' + (a.end && Date.now() - a.end < 12 * 3600 * 1000 ? ' · отбой в ' + hm(a.end) : '');
+        });
+      }
       every(function () { // folder was empty: look for new photos more often
         if (st.gas && st.info && !(st.info.photos && st.info.photos.length)) loadInfo();
       }, 2 * 60 * 1000);
@@ -366,5 +429,5 @@
     };
   }
 
-  window.Dash = { mount: mount };
+  window.Dash = { mount: mount, alertBar: alertBar, onAlerts: onAlerts };
 })();
