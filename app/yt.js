@@ -10,6 +10,19 @@
   if (!/(^|\.)youtube\.com$/.test(host) || window.top !== window) return;
   window.__dashWrapper = true;
 
+  function toDash() { location.href = DASH; }
+
+  // 2. yellow key - registered BEFORE TizenTube and on window/capture, so nothing can swallow it
+  try { tizen.tvinputdevice.registerKey('ColorF2Yellow'); } catch (e) {}
+  function isYellow(e) { return e.keyCode === 405 || e.which === 405 || e.key === 'ColorF2Yellow' || e.keyIdentifier === 'ColorF2Yellow'; }
+  function onKey(e) {
+    if (!isYellow(e)) return;
+    e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    if (e.type === 'keydown') toDash();
+  }
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('keyup', onKey, true);
+
   // 1. original TizenTube
   try {
     var x = new XMLHttpRequest();
@@ -18,8 +31,6 @@
     if (x.status === 200) (0, eval)(x.responseText);
     else console.error('[dash] TizenTube load failed: HTTP ' + x.status);
   } catch (e) { console.error('[dash] TizenTube load failed', e); }
-
-  function toDash() { location.href = DASH; }
 
   // short hint so it is visible that the wrapper is active
   function hint() {
@@ -32,12 +43,6 @@
     setTimeout(function () { d.parentNode && d.parentNode.removeChild(d); }, 6000);
   }
   hint();
-
-  // 2. yellow key
-  try { tizen.tvinputdevice.registerKey('ColorF2Yellow'); } catch (e) {}
-  document.addEventListener('keydown', function (e) {
-    if (e.keyCode === 405) { e.preventDefault(); e.stopPropagation(); toDash(); }
-  }, true);
 
   // 3. back to the clock after the TV was off / app was in background for a while
   var AWAY_MS = 2 * 60 * 1000, hiddenAt = 0, lastTick = Date.now();

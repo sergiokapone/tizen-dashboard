@@ -65,6 +65,7 @@
   'use strict';
   var LAT = 50.45, LON = 30.52, CITY = 'Киев';
   var YT_MODULE = 'npm/@foxreis/tizentube';
+  var WRAP_VER = '1.1.2'; // git tag v1.1.2 - bump together with app/yt.js changes
 
   var MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   var MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -223,7 +224,8 @@
       for (var k in mod) if (mod.hasOwnProperty(k)) wrap[k] = mod[k];
       // own name: TizenBrew caches injected scripts by fullName, and the plain name is already
       // cached with a 404 text from when the dashboard itself was launched
-      wrap.fullName = 'gh/sergiokapone/tizen-dashboard@main';
+      // versioned name: a new release is never shadowed by an old cached wrapper
+      wrap.fullName = 'gh/sergiokapone/tizen-dashboard@' + WRAP_VER;
       wrap.name = 'sergiokapone/tizen-dashboard';
       wrap.mainFile = 'app/yt.js';
       wrap.serviceFile = undefined;
