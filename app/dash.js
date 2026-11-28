@@ -285,6 +285,9 @@
       every(loadWeather, WEATHER_MS);
       every(loadInfo, INFO_MS);
       every(nextPhoto, PHOTO_MS);
+      every(function () { // folder was empty: look for new photos more often
+        if (st.gas && st.info && !(st.info.photos && st.info.photos.length)) loadInfo();
+      }, 2 * 60 * 1000);
       loadWeather(); loadInfo();
     }
     function hide() {
