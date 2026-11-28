@@ -39,6 +39,11 @@
     '.dsh-now .d{position:absolute;left:10.5vw;top:6.6vw;font-size:1.6vw;color:#d5dced;white-space:nowrap}',
     '.dsh-meta{font-size:1.4vw;color:#9aa6bf;margin-top:2vh}',
     '.dsh-meta span{margin-right:2.2vw;white-space:nowrap}',
+    '.dsh-fx{font-size:1.4vw;color:#d5dced;margin-top:1.2vh;white-space:nowrap}',
+    '.dsh-fx span{margin-right:2.2vw}',
+    '.dsh-fx b{font-weight:400;color:#9aa6bf;margin-right:.5vw}',
+    '.dsh-fx i{font-style:normal;font-size:1.15vw;margin-left:.5vw}',
+    '.dsh-fx .up{color:#e48a8a}.dsh-fx .dn{color:#7fc77f}.dsh-fx .src{color:#6b7489;font-size:1.15vw}',
     '.dsh-box{background:rgba(10,14,24,.55);border:1px solid rgba(255,255,255,.08);border-radius:1.2vw;padding:1.3vw 1.6vw}',
     '.dsh-cal h2{margin:0 0 .8vw 0;font-weight:400;font-size:1.8vw;color:#e8ecf4}',
     '.dsh-cal table{width:100%;border-collapse:collapse;table-layout:fixed}',
@@ -141,7 +146,7 @@
     root.innerHTML =
       '<div class="dsh-bg"></div><div class="dsh-bg"></div><div class="dsh-shade"></div>' +
       '<div class="dsh-root"><div class="dsh-left"><div class="dsh-time">--:--</div><div class="dsh-date"></div>' +
-      '<div class="dsh-now"></div><div class="dsh-meta"></div></div>' +
+      '<div class="dsh-now"></div><div class="dsh-meta"></div><div class="dsh-fx"></div></div>' +
       '<div class="dsh-right"><div class="dsh-box"><div class="dsh-cal"></div>' +
       '<div class="dsh-ev"><h3>Ближайшие события</h3><div class="list"></div></div></div></div>' +
       '<div class="dsh-fc"></div><div class="dsh-status"></div><div class="dsh-hint">' + (opts.hint || '') + '</div></div>' +
@@ -227,6 +232,39 @@
     }
     function status(s) { q('.dsh-status').textContent = s; }
 
+    /* ----- NBU exchange rates ----- */
+    var FX = ['USD', 'EUR'], NBU = 'https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json';
+    function fmt(v, digits) { return v.toFixed(digits).replace('.', ','); }
+    function renderRates() {
+      var r = st.rates; if (!r) return;
+      var h = '';
+      FX.forEach(function (cc) {
+        if (!r.now[cc]) return;
+        var d = r.prev && r.prev[cc] ? r.now[cc] - r.prev[cc] : 0, ch = '';
+        if (Math.abs(d) >= 0.005) ch = '<i class="' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '▲' : '▼') + fmt(Math.abs(d), 2) + '</i>';
+        h += '<span><b>' + cc + '</b>' + fmt(r.now[cc], 2) + ch + '</span>';
+      });
+      q('.dsh-fx').innerHTML = h + '<span class="src">курс НБУ на ' + esc(r.date.slice(0, 5)) + ', к вчера</span>';
+    }
+    function pick(list) {
+      var o = {}; (list || []).forEach(function (x) { if (FX.indexOf(x.cc) >= 0) o[x.cc] = x.rate; }); return o;
+    }
+    function ymd(d) { return '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); }
+    function loadRates() {
+      // plain NBU request returns the rate already set for the next business day - ask for today explicitly
+      var t = new Date(), prev = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1);
+      getJSON(NBU + '&date=' + ymd(t), function (err, list) {
+        if (err || !list || !list.length) return;
+        var date = list[0].exchangedate;                                  // dd.mm.yyyy
+        var now = pick(list);
+        getJSON(NBU + '&date=' + ymd(prev), function (e2, list2) {
+          st.rates = { date: date, now: now, prev: e2 ? null : pick(list2) };
+          ls('dash.rates', JSON.stringify(st.rates));
+          renderRates();
+        });
+      });
+    }
+
     /* ----- Google: events + photos (Apps Script web app) ----- */
     function renderEvents() {
       var box = q('.dsh-ev'), list = q('.dsh-ev .list');
@@ -291,6 +329,8 @@
       every(loadWeather, WEATHER_MS);
       every(loadInfo, INFO_MS);
       every(nextPhoto, PHOTO_MS);
+      every(loadRates, 60 * 60 * 1000);
+      renderRates(); loadRates();
       every(function () { // folder was empty: look for new photos more often
         if (st.gas && st.info && !(st.info.photos && st.info.photos.length)) loadInfo();
       }, 2 * 60 * 1000);
@@ -306,6 +346,7 @@
     }
 
     try { var w0 = ls('dash.weather'); if (w0) st.weather = JSON.parse(w0); } catch (e) {}
+    try { var r0 = ls('dash.rates'); if (r0) st.rates = JSON.parse(r0); } catch (e) {}
     try { var i0 = ls('dash.info'); if (i0 && st.gas) st.info = JSON.parse(i0); } catch (e) {}
     root.style.display = 'none';
 

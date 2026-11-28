@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__dashWrapper) return;
-  var VER = '1.2.5';
+  var VER = '1.2.6';
   if (!/(^|\.)youtube\.com$/.test(location.hostname) || window.top !== window) return;
   window.__dashWrapper = true;
 
@@ -41,7 +41,8 @@
   function video() { return document.querySelector('video'); }
   function overlayOn() { return dash && dash.isVisible(); }
   function showClock() {
-    if (!window.Dash && !load(CDN + 'dash.js')) return;
+    if (!window.Dash && !load('https://raw.githubusercontent.com/sergiokapone/tizen-dashboard/main/app/dash.js?t=' +
+        Math.floor(Date.now() / 300000)) && !load(CDN + 'dash.js')) return;
     if (!document.body) return;
     if (!dash) {
       var K = '<span class="k" style="background:', E = '"></span>';
