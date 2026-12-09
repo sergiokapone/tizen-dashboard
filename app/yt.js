@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (window.__dashWrapper) return;
-  var VER = '1.3.2';
+  var VER = '1.3.3';
   if (!/(^|\.)youtube\.com$/.test(location.hostname) || window.top !== window) return;
   window.__dashWrapper = true;
 

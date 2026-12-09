@@ -196,7 +196,7 @@
   /* ----- power outage schedule (DTEK Kyiv region), public JSON mirror of dtek-krem.com.ua -----
      fact.data[<local midnight, unix s>][GPVx.y][hour 1..24] = yes | no | first | second | maybe | mfirst | msecond
      (first/second = no power in the first/second half of the hour); preset = DTEK weekly "possible" schedule. */
-  var PW_URL = 'https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/kyiv-region.json';
+  var PW_URL = 'https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv-region.json';
   var PW_HALF = { yes: ['on', 'on'], no: ['off', 'off'], first: ['off', 'on'], second: ['on', 'off'],
     maybe: ['may', 'may'], mfirst: ['may', 'on'], msecond: ['on', 'may'] };
   function pwQueue() { return ls('dash.queue') || '5.1'; }
