@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds and signs standalone/Clock.wgt (the "Часы" app without TizenBrew).
 #   sh standalone/build.sh <author.p12> <author password file> <tizen-distributor-signer.p12 (sdk-public)>
-# Author certificate = the TizenPSM one (D:\Projects\TizenPSM\signing\tizenpsm-author.p12, password outside the repo).
+# Author certificate = the TizenPSM one (D:\Projects\TV\TizenPSM\signing\tizenpsm-author.p12, password outside the repo).
 # Distributor = Tizen SDK public certificate from download.tizen.org certificate-generator_0.1.4 (what Tizen 3-5.5 TVs accept).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
